@@ -1,0 +1,1187 @@
+
+from pathlib import Path
+import json
+import re
+import urllib.request
+import urllib.error
+
+import joblib
+import pandas as pd
+from flask import Flask, request, render_template_string, jsonify
+
+app = Flask(__name__)
+
+
+
+MODEL_PATH = Path("models/win_probability_model.joblib")
+
+if not MODEL_PATH.exists():
+    raise FileNotFoundError(
+        f"Model not found: {MODEL_PATH.resolve()}. "
+        "Run train_model.py first."
+    )
+
+artifact = joblib.load(MODEL_PATH)
+
+model = artifact["model"]
+calibrator = artifact.get("calibrator")
+FEATURES = artifact["features"]
+
+OLLAMA_URL = "http://localhost:11434/api/generate"
+OLLAMA_MODEL = "llama3.2:3b"
+
+
+
+
+HTML = """
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>Cricket Win Probability AI</title>
+
+<style>
+* {
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #101827;
+    color: #f3f4f6;
+    margin: 0;
+    padding: 24px;
+}
+
+.container {
+    max-width: 1000px;
+    margin: auto;
+}
+
+h1 {
+    color: #69e6a6;
+}
+
+.card {
+    background: #1c293b;
+    border-radius: 14px;
+    padding: 22px;
+    margin: 18px 0;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+}
+
+label {
+    display: block;
+    margin-bottom: 7px;
+    color: #cbd5e1;
+}
+
+input {
+    width: 100%;
+    padding: 11px;
+    border-radius: 7px;
+    border: 1px solid #526176;
+    background: #101827;
+    color: white;
+}
+
+button {
+    margin-top: 18px;
+    padding: 13px 20px;
+    background: #00c98b;
+    color: #071b12;
+    border: 0;
+    border-radius: 8px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #35e5a9;
+}
+
+.big {
+    font-size: 42px;
+    font-weight: bold;
+    color: #69e6a6;
+}
+
+.muted {
+    color: #aebdd0;
+    line-height: 1.6;
+}
+
+.bar {
+    height: 18px;
+    background: #526176;
+    border-radius: 10px;
+    overflow: hidden;
+}
+
+.fill {
+    height: 100%;
+    background: #00c98b;
+}
+
+.error {
+    color: #ffb4b4;
+    white-space: pre-wrap;
+}
+
+.graph-container {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.graph-container svg {
+    display: block;
+    width: 100%;
+    min-width: 300px;
+    height: auto;
+}
+
+.graph-legend {
+    color: #aebdd0;
+    font-size: 13px;
+}
+
+@media (max-width: 550px) {
+    .grid {
+        grid-template-columns: 1fr;
+    }
+
+    body {
+        padding: 12px;
+    }
+
+    .card {
+        padding: 16px;
+    }
+
+    .big {
+        font-size: 36px;
+    }
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+    <h1>🏏 Cricket Win Probability AI</h1>
+
+    <p class="muted">
+        Machine learning + local Ollama LLM.
+        No API key required.
+    </p>
+
+    <!-- MATCH INPUT FORM -->
+    <div class="card">
+        <h2>Match Situation</h2>
+
+        <form method="post">
+            <div class="grid">
+
+                <div>
+                    <label for="score">Current score</label>
+                    <input
+                        id="score"
+                        type="number"
+                        name="score"
+                        min="0"
+                        max="1000"
+                        value="{{ values.get('score', '120') }}"
+                        required
+                    >
+                </div>
+
+                <div>
+                    <label for="wickets">Wickets lost</label>
+                    <input
+                        id="wickets"
+                        type="number"
+                        name="wickets"
+                        min="0"
+                        max="9"
+                        value="{{ values.get('wickets', '3') }}"
+                        required
+                    >
+                </div>
+
+                <div>
+                    <label for="balls_remaining">Balls remaining</label>
+                    <input
+                        id="balls_remaining"
+                        type="number"
+                        name="balls_remaining"
+                        min="1"
+                        max="120"
+                        value="{{ values.get('balls_remaining', '48') }}"
+                        required
+                    >
+                </div>
+
+                <div>
+                    <label for="runs_required">Runs required</label>
+                    <input
+                        id="runs_required"
+                        type="number"
+                        name="runs_required"
+                        min="1"
+                        max="1000"
+                        value="{{ values.get('runs_required', '65') }}"
+                        required
+                    >
+                </div>
+
+                <div>
+                    <label for="target">Target score</label>
+                    <input
+                        id="target"
+                        type="number"
+                        name="target"
+                        min="1"
+                        max="1000"
+                        value="{{ values.get('target', '185') }}"
+                        required
+                    >
+                </div>
+
+            </div>
+
+            <button type="submit">
+                Predict Win Probability
+            </button>
+        </form>
+    </div>
+
+    {% if error %}
+    <div class="card">
+        <h2>Input or Prediction Error</h2>
+        <p class="error">{{ error }}</p>
+    </div>
+    {% endif %}
+
+    {% if probability is not none %}
+
+    <!-- PREDICTION RESULT -->
+    <div class="card">
+        <h2>Prediction</h2>
+
+        <div class="big">
+            {{ "%.1f"|format(probability) }}%
+        </div>
+
+        <p>Estimated batting-team win probability</p>
+
+        <div
+            class="bar"
+            role="progressbar"
+            aria-valuemin="0"
+            aria-valuemax="100"
+            aria-valuenow="{{ probability }}"
+            aria-label="Batting-team win probability"
+        >
+            <div
+                class="fill"
+                style="width: {{ probability }}%"
+            ></div>
+        </div>
+
+        <p class="muted">
+            Opposition probability:
+            {{ "%.1f"|format(100 - probability) }}%
+        </p>
+
+        <p class="muted">
+            Current run rate:
+            {{ "%.2f"|format(current_rr) }}<br>
+
+            Required run rate:
+            {{ "%.2f"|format(required_rr) }}
+        </p>
+
+        <p class="muted">
+            This is a model estimate, not a guarantee.
+            Calibration does not guarantee accuracy on every match.
+        </p>
+    </div>
+
+    <!-- WIN PROBABILITY GRAPH -->
+    <div class="card">
+        <h2>Win Probability — What-if Graph</h2>
+
+        <p class="muted">
+            See how the estimated probability changes as fewer balls
+            remain, assuming the current score and wickets stay fixed.
+        </p>
+
+        <div class="graph-container">
+            <svg
+                viewBox="0 0 720 275"
+                role="img"
+                aria-label="Win probability sensitivity graph"
+            >
+                <!-- Axes -->
+                <line
+                    x1="58" y1="20"
+                    x2="58" y2="220"
+                    stroke="#526176"
+                />
+
+                <line
+                    x1="58" y1="220"
+                    x2="705" y2="220"
+                    stroke="#526176"
+                />
+
+                <!-- Grid lines -->
+                <line
+                    x1="58" y1="20"
+                    x2="705" y2="20"
+                    stroke="#526176"
+                    stroke-dasharray="4 4"
+                />
+
+                <line
+                    x1="58" y1="120"
+                    x2="705" y2="120"
+                    stroke="#526176"
+                    stroke-dasharray="4 4"
+                />
+
+                <!-- Y-axis labels -->
+                <text x="8" y="25"
+                      fill="#aebdd0" font-size="12">100%</text>
+
+                <text x="23" y="125"
+                      fill="#aebdd0" font-size="12">50%</text>
+
+                <text x="30" y="224"
+                      fill="#aebdd0" font-size="12">0%</text>
+
+                <!-- Probability line -->
+                <polyline
+                    points="{{ graph.points }}"
+                    fill="none"
+                    stroke="#69e6a6"
+                    stroke-width="3"
+                    stroke-linejoin="round"
+                    stroke-linecap="round"
+                />
+
+                <!-- Data points -->
+                {{ graph.circles | safe }}
+
+                <!-- Highlight the current match state -->
+                {% if graph.current_x is not none %}
+                <line
+                    x1="{{ graph.current_x }}"
+                    y1="20"
+                    x2="{{ graph.current_x }}"
+                    y2="220"
+                    stroke="#fbbf24"
+                    stroke-width="2"
+                    stroke-dasharray="5 4"
+                />
+
+                <circle
+                    cx="{{ graph.current_x }}"
+                    cy="{{ graph.current_y }}"
+                    r="7"
+                    fill="#fbbf24"
+                    stroke="#ffffff"
+                    stroke-width="2"
+                />
+
+                <text
+                    x="{{ graph.current_x }}"
+                    y="{{ [graph.current_y - 14, 14] | max }}"
+                    text-anchor="middle"
+                    fill="#fbbf24"
+                    font-size="13"
+                    font-weight="bold"
+                >
+                    {{ "%.1f"|format(graph.current_probability) }}%
+                </text>
+                {% endif %}
+
+                <!-- X-axis labels -->
+                <text
+                    x="58" y="243"
+                    fill="#aebdd0" font-size="12"
+                >
+                    {{ graph.first_balls }} balls
+                </text>
+
+                <text
+                    x="705" y="243"
+                    text-anchor="end"
+                    fill="#aebdd0" font-size="12"
+                >
+                    {{ graph.last_balls }} balls
+                </text>
+
+                <text
+                    x="360" y="266"
+                    text-anchor="middle"
+                    fill="#aebdd0" font-size="13"
+                >
+                    Balls remaining
+                </text>
+            </svg>
+        </div>
+
+        <p class="graph-legend">
+            <span style="color:#69e6a6">●</span>
+            Model-estimated batting-team win probability
+        </p>
+
+        <p class="muted">
+            This is a hypothetical sensitivity graph, not a forecast
+            of the actual future score. Future runs and wickets are
+            not simulated.
+        </p>
+    </div>
+
+    <!-- LOCAL LLM EXPLANATION -->
+    <div class="card">
+        <h2>Local AI Explanation</h2>
+
+        <p style="white-space: pre-wrap">{{ explanation }}</p>
+    </div>
+
+    {% endif %}
+
+    <!-- CRICKET AI CHATBOT -->
+    <div class="card" id="chatbot">
+        <h2>🏏 Cricket AI Chatbot</h2>
+        <p class="muted">Ask about cricket rules, match strategy, or the current prediction. Powered by local Ollama; no API key required.</p>
+
+        <div id="chat-messages" role="log" aria-live="polite"
+             style="height:300px; overflow-y:auto; background:#101827; border-radius:10px; padding:14px; margin-bottom:14px;">
+            <div style="margin-bottom:12px;">
+                <strong style="color:#69e6a6;">Cricket AI</strong>
+                <p style="margin-top:5px;">Hello! Ask me anything about cricket or the match prediction.</p>
+            </div>
+        </div>
+
+        <form id="chat-form">
+            <label for="chat-input">Your question</label>
+            <textarea id="chat-input" rows="3" maxlength="1000"
+                placeholder="Why is the batting team's win probability high?"
+                required
+                style="width:100%; padding:12px; border-radius:8px; background:#101827; color:white; border:1px solid #526176; resize:vertical;"></textarea>
+            <button id="chat-send" type="submit">Send Message</button>
+            <p id="chat-status" class="muted" aria-live="polite"></p>
+        </form>
+    </div>
+
+    <script>
+    (function () {
+        const form = document.getElementById("chat-form");
+        const input = document.getElementById("chat-input");
+        const messages = document.getElementById("chat-messages");
+        const status = document.getElementById("chat-status");
+        const sendButton = document.getElementById("chat-send");
+        const history = [];
+
+        function addMessage(speaker, text, color) {
+            const wrapper = document.createElement("div");
+            wrapper.style.marginBottom = "16px";
+            const title = document.createElement("strong");
+            title.textContent = speaker;
+            title.style.color = color;
+            const body = document.createElement("p");
+            body.textContent = text;
+            body.style.whiteSpace = "pre-wrap";
+            body.style.overflowWrap = "anywhere";
+            body.style.marginTop = "5px";
+            wrapper.appendChild(title);
+            wrapper.appendChild(body);
+            messages.appendChild(wrapper);
+            messages.scrollTop = messages.scrollHeight;
+        }
+
+        form.addEventListener("submit", async function (event) {
+            event.preventDefault();
+            const message = input.value.trim();
+            if (!message) return;
+
+            const matchState = {};
+            ["score", "wickets", "balls_remaining", "runs_required", "target"].forEach(function (name) {
+                const field = document.querySelector('[name="' + name + '"]');
+                if (field) matchState[name] = field.value;
+            });
+
+            addMessage("You", message, "#93c5fd");
+            input.value = "";
+            input.disabled = true;
+            sendButton.disabled = true;
+            status.textContent = "Cricket AI is thinking...";
+
+            try {
+                const response = await fetch("/chat", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        message: message,
+                        history: history.slice(-8),
+                        match_state: matchState
+                    })
+                });
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || "Chat request failed.");
+
+                addMessage("Cricket AI", data.reply, "#69e6a6");
+                history.push(
+                    { role: "user", content: message },
+                    { role: "assistant", content: data.reply }
+                );
+                if (history.length > 10) history.splice(0, history.length - 10);
+                status.textContent = "Connected to your local AI.";
+            } catch (error) {
+                addMessage("Chatbot error", error.message || "Could not connect to the chatbot.", "#ffb4b4");
+                status.textContent = "Check that Flask and Ollama are running.";
+            } finally {
+                input.disabled = false;
+                sendButton.disabled = false;
+                input.focus();
+            }
+        });
+    })();
+    </script>
+
+    <!-- ABOUT THE MODEL -->
+    <div class="card muted">
+        <strong>About this model</strong>
+
+        <p>
+            The Random Forest estimates the batting team's win probability.
+            If available, a calibration model adjusts that estimate.
+            Ollama explains the prediction; it does not calculate it.
+        </p>
+    </div>
+
+</div>
+</body>
+</html>
+"""
+
+
+# --------------------------------------------------
+# 3. LOCAL OLLAMA LLM
+# --------------------------------------------------
+
+def ask_local_llm(prompt):
+    """Call Ollama on this computer without a cloud API key."""
+
+    payload = {
+        "model": OLLAMA_MODEL,
+        "prompt": prompt,
+        "stream": False,
+    }
+
+    request_object = urllib.request.Request(
+        OLLAMA_URL,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+
+    try:
+        with urllib.request.urlopen(
+            request_object, timeout=90
+        ) as response:
+            result = json.loads(
+                response.read().decode("utf-8")
+            )
+
+            return result.get(
+                "response",
+                "No explanation returned.",
+            )
+
+    except urllib.error.URLError:
+        return (
+            "The probability was calculated, but Ollama is unavailable. "
+            "Start Ollama and make sure llama3.2:3b is installed."
+        )
+
+    except Exception as exc:
+        return f"Local LLM explanation unavailable: {exc}"
+
+
+# --------------------------------------------------
+# 4. MODEL PROBABILITY FUNCTION
+# --------------------------------------------------
+
+def get_win_probability(row):
+    """
+    Return batting-team win probability as a percentage.
+    Applies the calibrator when the saved model contains one.
+    """
+
+    probabilities = model.predict_proba(row)[0]
+    classes = list(model.classes_)
+
+    if 1 not in classes:
+        raise ValueError(
+            "The trained model does not contain the win class (1)."
+        )
+
+    win_probability = float(
+        probabilities[classes.index(1)]
+    )
+
+    if calibrator is not None:
+        calibrated = calibrator.predict_proba(
+            [[win_probability]]
+        )[0]
+
+        calibrated_classes = list(calibrator.classes_)
+
+        if 1 not in calibrated_classes:
+            raise ValueError(
+                "The calibration model does not contain win class (1)."
+            )
+
+        win_probability = float(
+            calibrated[calibrated_classes.index(1)]
+        )
+
+    return max(
+        0.0,
+        min(100.0, win_probability * 100.0),
+    )
+
+
+# --------------------------------------------------
+# 5. BUILD THE WHAT-IF PROBABILITY GRAPH
+# --------------------------------------------------
+
+def build_probability_graph(score, wickets, target, current_balls):
+    """
+    Recalculate the model for hypothetical states with fewer balls
+    remaining, keeping score and wickets fixed.
+    """
+
+    # Scenario points from a full innings to the current state.
+    standard_points = [
+        120, 108, 96, 84, 72, 60, 48, 36, 24, 12, 6, 1
+    ]
+
+    balls_values = sorted(
+        {
+            balls
+            for balls in standard_points + [current_balls]
+            if current_balls <= balls <= 120 and balls > 0
+        },
+        reverse=True,
+    )
+
+    if not balls_values:
+        balls_values = [current_balls]
+
+    points = []
+
+    for balls_remaining in balls_values:
+        runs_required = target - score
+        legal_balls = 120 - balls_remaining
+        overs_bowled = legal_balls / 6.0
+
+        current_run_rate = (
+            score / overs_bowled
+            if overs_bowled > 0
+            else 0.0
+        )
+
+        required_run_rate = (
+            runs_required / (balls_remaining / 6.0)
+        )
+
+        feature_values = {
+            "score": score,
+            "wickets": wickets,
+            "balls_remaining": balls_remaining,
+            "runs_required": runs_required,
+            "target": target,
+            "current_run_rate": current_run_rate,
+            "required_run_rate": required_run_rate,
+        }
+
+        row = pd.DataFrame(
+            [[feature_values[name] for name in FEATURES]],
+            columns=FEATURES,
+        )
+
+        probability = get_win_probability(row)
+
+        points.append({
+            "balls": balls_remaining,
+            "probability": probability,
+        })
+
+    # SVG coordinates.
+    width = 720
+    height = 260
+
+    left = 58
+    right = 15
+    top = 20
+    bottom = 40
+
+    plot_width = width - left - right
+    plot_height = height - top - bottom
+
+    def x_pos(index):
+        if len(points) <= 1:
+            return left + plot_width / 2
+
+        return (
+            left
+            + index * plot_width / (len(points) - 1)
+        )
+
+    def y_pos(probability):
+        return (
+            top
+            + (100 - probability) / 100 * plot_height
+        )
+
+    svg_points = " ".join(
+        f"{x_pos(i):.1f},{y_pos(point['probability']):.1f}"
+        for i, point in enumerate(points)
+    )
+
+    circles = "".join(
+        (
+            f'<circle cx="{x_pos(i):.1f}" '
+            f'cy="{y_pos(point["probability"]):.1f}" '
+            f'r="4" fill="#69e6a6"/>'
+        )
+        for i, point in enumerate(points)
+    )
+
+    # Identify the point representing the current match state.
+    current_point = next(
+        (
+            i for i, point in enumerate(points)
+            if point["balls"] == current_balls
+        ),
+        None,
+    )
+
+    current_x = (
+        x_pos(current_point)
+        if current_point is not None
+        else None
+    )
+    current_y = (
+        y_pos(points[current_point]["probability"])
+        if current_point is not None
+        else None
+    )
+    current_probability = (
+        points[current_point]["probability"]
+        if current_point is not None
+        else None
+    )
+
+    return {
+        "points": svg_points,
+        "circles": circles,
+        "width": width,
+        "height": height,
+        "first_balls": points[0]["balls"],
+        "last_balls": points[-1]["balls"],
+        "current_x": current_x,
+        "current_y": current_y,
+        "current_probability": current_probability,
+        "current_balls": current_balls,
+    }
+
+
+# --------------------------------------------------
+# 6. FLASK ROUTE
+# --------------------------------------------------
+
+@app.route("/", methods=["GET", "POST"])
+def index():
+
+    values = {
+        "score": "120",
+        "wickets": "3",
+        "balls_remaining": "48",
+        "runs_required": "65",
+        "target": "185",
+    }
+
+    probability = None
+    explanation = ""
+    error = ""
+    graph = None
+
+    current_rr = 0.0
+    required_rr = 0.0
+
+    if request.method == "POST":
+
+        try:
+            # Read form inputs.
+            for key in values:
+                values[key] = request.form.get(
+                    key, values[key]
+                ).strip()
+
+            score = int(values["score"])
+            wickets = int(values["wickets"])
+            balls_remaining = int(values["balls_remaining"])
+            runs_required = int(values["runs_required"])
+            target = int(values["target"])
+
+            # Validate inputs.
+            if not 0 <= score <= 1000:
+                raise ValueError(
+                    "Score must be between 0 and 1000."
+                )
+
+            if not 0 <= wickets <= 9:
+                raise ValueError(
+                    "Wickets must be between 0 and 9."
+                )
+
+            if not 1 <= balls_remaining <= 120:
+                raise ValueError(
+                    "Balls remaining must be between 1 and 120."
+                )
+
+            if not 1 <= runs_required <= 1000:
+                raise ValueError(
+                    "Runs required must be between 1 and 1000."
+                )
+
+            if not 1 <= target <= 1000:
+                raise ValueError(
+                    "Target must be between 1 and 1000."
+                )
+
+            if score + runs_required != target:
+                raise ValueError(
+                    "Score + runs required must equal the target."
+                )
+
+            # Calculate match-state features.
+            legal_balls = 120 - balls_remaining
+            overs_bowled = legal_balls / 6.0
+
+            current_rr = (
+                score / overs_bowled
+                if overs_bowled > 0
+                else 0.0
+            )
+
+            required_rr = (
+                runs_required / (balls_remaining / 6.0)
+            )
+
+            feature_values = {
+                "score": score,
+                "wickets": wickets,
+                "balls_remaining": balls_remaining,
+                "runs_required": runs_required,
+                "target": target,
+                "current_run_rate": current_rr,
+                "required_run_rate": required_rr,
+            }
+
+            # Preserve the feature order used during training.
+            row = pd.DataFrame(
+                [[feature_values[name] for name in FEATURES]],
+                columns=FEATURES,
+            )
+
+            # Calculate the current win probability.
+            probability = get_win_probability(row)
+
+            # Generate the graph for hypothetical states.
+            graph = build_probability_graph(
+                score,
+                wickets,
+                target,
+                balls_remaining,
+            )
+
+            # Ask the local LLM to explain the model result.
+            prompt = f"""
+You are a cricket analyst explaining a machine-learning estimate.
+
+Current match state:
+Score: {score}
+Wickets lost: {wickets}
+Balls remaining: {balls_remaining}
+Target: {target}
+Runs required: {runs_required}
+Current run rate: {current_rr:.2f}
+Required run rate: {required_rr:.2f}
+Model-estimated batting-team win probability: {probability:.1f}%
+
+Explain the chase in simple English in fewer than 120 words.
+Use the supplied probability exactly; do not recalculate it.
+Mention the required run rate, wickets and balls remaining.
+Do not invent teams, players or match events.
+State that the probability is a model estimate, not a certainty.
+"""
+
+            explanation = ask_local_llm(prompt)
+
+        except (ValueError, TypeError) as exc:
+            error = str(exc)
+
+        except Exception as exc:
+            error = f"Prediction failed: {exc}"
+
+    return render_template_string(
+        HTML,
+        values=values,
+        probability=probability,
+        explanation=explanation,
+        current_rr=current_rr,
+        required_rr=required_rr,
+        graph=graph,
+        error=error,
+    )
+
+
+# --------------------------------------------------
+# 7. CRICKET AI CHATBOT ROUTE
+# --------------------------------------------------
+
+@app.route("/chat", methods=["POST"])
+def cricket_chat():
+    data = request.get_json(silent=True) or {}
+    message = data.get("message", "")
+
+    if not isinstance(message, str) or not message.strip():
+        return jsonify({"error": "Please enter a question."}), 400
+    message = message.strip()
+    if len(message) > 1000:
+        return jsonify({"error": "Please keep your question under 1000 characters."}), 400
+
+    # If the user's question explicitly contains a complete chase scenario,
+    # parse that scenario and prefer it over stale/default dashboard fields.
+    # This prevents the LLM from answering about a different match state.
+    raw_state = data.get("match_state", {})
+    scenario = re.search(
+        r"(?i)\b(\d{1,3})\s*/\s*(\d{1,2})\b.{0,100}?"
+        r"\b(?:needs?|need|requires?|require)\s+(\d{1,3})\s+runs?\s+"
+        r"(?:from|off|in)\s+(\d{1,3})\s+balls?\b",
+        message,
+    )
+    if scenario:
+        scenario_score, scenario_wickets, scenario_required, scenario_balls = map(
+            int, scenario.groups()
+        )
+        raw_state = {
+            "score": scenario_score,
+            "wickets": scenario_wickets,
+            "runs_required": scenario_required,
+            "balls_remaining": scenario_balls,
+            "target": scenario_score + scenario_required,
+        }
+
+    state_lines = "No match state supplied. Answer general cricket questions."
+    current_probability = None
+
+    if isinstance(raw_state, dict) and raw_state:
+        try:
+            score = int(raw_state.get("score", 0))
+            wickets = int(raw_state.get("wickets", 0))
+            balls = int(raw_state.get("balls_remaining", 0))
+            required = int(raw_state.get("runs_required", 0))
+            target = int(raw_state.get("target", 0))
+
+            if not (0 <= score <= 1000 and 0 <= wickets <= 10
+                    and 0 <= balls <= 120 and 0 <= required <= 1000
+                    and 0 <= target <= 1000):
+                raise ValueError("Match values are outside the allowed range.")
+            if score + required != target:
+                raise ValueError("Score plus runs required does not equal target.")
+
+            current_run_rate = score / ((120 - balls) / 6) if balls < 120 else 0.0
+            required_run_rate = required / (balls / 6) if balls > 0 else None
+            runs_per_ball = required / balls if balls > 0 else None
+
+            state_lines = (
+                f"Current score: {score}/{wickets}. Target: {target}. "
+                f"Runs required: {required}. Balls remaining: {balls}. "
+                f"Current run rate: {current_run_rate:.2f} runs per over. "
+            )
+            if required_run_rate is not None:
+                state_lines += (
+                    f"Required run rate: {required_run_rate:.2f} runs per over. "
+                    f"Required average: {runs_per_ball:.2f} runs per ball. "
+                )
+            else:
+                state_lines += "No balls remain; the chase cannot continue under normal rules. "
+
+            # Recreate the model features in the saved training feature order.
+            if balls > 0 and required > 0 and wickets < 10:
+                feature_values = {
+                    "score": score,
+                    "wickets": min(wickets, 9),
+                    "balls_remaining": balls,
+                    "runs_required": required,
+                    "target": target,
+                    "current_run_rate": current_run_rate,
+                    "required_run_rate": required_run_rate or 0.0,
+                }
+                if all(name in feature_values for name in FEATURES):
+                    prediction_row = pd.DataFrame(
+                        [[feature_values[name] for name in FEATURES]],
+                        columns=FEATURES,
+                    )
+                    current_probability = get_win_probability(prediction_row)
+                    state_lines += (
+                        f"Model-estimated batting-team win probability: "
+                        f"{current_probability:.1f}%. "
+                    )
+
+        except (TypeError, ValueError) as exc:
+            state_lines = f"Match state was invalid ({exc}). Answer without relying on its calculations."
+
+    supplied_history = data.get("history", [])
+    history_lines = []
+    if isinstance(supplied_history, list):
+        for item in supplied_history[-8:]:
+            if not isinstance(item, dict):
+                continue
+            role = item.get("role")
+            content = item.get("content")
+            if role in ("user", "assistant") and isinstance(content, str):
+                history_lines.append(f"{role.capitalize()}: {content[:1500]}")
+    history_text = "\n".join(history_lines) or "No previous conversation."
+
+    accuracy_rules = """
+CRICKET ACCURACY RULES — FOLLOW THESE STRICTLY:
+1. A standard over contains 6 legal balls.
+2. Run rates are expressed in runs per OVER, never runs per ball.
+3. Required run rate = runs required / (balls remaining / 6).
+4. Required runs per ball = runs required / balls remaining.
+5. Use the verified calculations supplied below; do not recalculate them differently.
+6. Never suggest 5–6 runs per over is enough when the required rate is higher.
+7. If asked for a strategy, explain that boundaries and strike rotation may help, but do not guarantee a win.
+8. Do not invent live scores, teams, players, or match events.
+9. The Random Forest probability is an estimate, not a guarantee. Do not change it.
+10. If the chase needs more than 6 runs per ball, explain that it is an extremely difficult requirement; do not say this is the required runs per over.
+11. Keep the answer in simple English and reasonably concise.
+"""
+
+    prompt = f"""
+You are Cricket AI, a friendly cricket expert and tutor.
+{accuracy_rules}
+
+VERIFIED MATCH DATA CALCULATED BY PYTHON:
+{state_lines}
+
+Previous conversation:
+{history_text}
+
+Latest user question:
+{message}
+
+RESPONSE FORMAT AND FINAL CHECK:
+- If match data is present, state the number of balls remaining and convert it
+  to overs correctly (balls / 6). For 30 balls, say 5 overs, never 30 overs.
+- State required run rate in runs per over and runs per ball as separate values.
+- For 85 runs from 30 balls, the values are 17.00 runs per over and 2.83 runs
+  per ball. Do not swap these units.
+- Never say the team must score 17 runs on every ball; 17 is the average per over.
+- Check every number and unit before responding.
+Answer the latest question directly in simple English.
+"""
+
+    reply = ask_local_llm(prompt)
+    if reply.startswith("The probability was calculated, but Ollama is unavailable."):
+        return jsonify({"error": "Ollama is unavailable. Start Ollama and check that llama3.2:3b is installed."}), 503
+    if reply.startswith("Local LLM explanation unavailable:"):
+        return jsonify({"error": reply}), 503
+    if reply == "No explanation returned.":
+        return jsonify({"error": "Ollama returned an empty response. Please try again."}), 503
+
+    # Guard against common unit mix-ups in LLM output. If the generated answer
+    # contradicts the Python-verified match arithmetic, use a safe factual reply.
+    if isinstance(raw_state, dict) and raw_state and 'score' in locals():
+        answer_lower = reply.lower()
+        unit_error = False
+
+        # A number of balls must not be described as the same number of overs.
+        if balls > 0 and re.search(rf"\b{balls}\s+overs?\b", answer_lower):
+            unit_error = True
+
+        # Catch swapped required-run-rate / runs-per-ball values.
+        if required_run_rate is not None and runs_per_ball is not None:
+            rr_text = f"{required_run_rate:.2f}"
+            rpb_text = f"{runs_per_ball:.2f}"
+            if re.search(rf"{re.escape(rr_text)}\s+runs?\s+per\s+ball", answer_lower):
+                unit_error = True
+            if re.search(rf"{re.escape(rpb_text)}\s+runs?\s+per\s+over", answer_lower):
+                unit_error = True
+            # If the response labels a different numeric rate as the required
+            # run rate, force the verified Python-calculated answer.
+            rr_mentions = re.findall(
+                r"(?:required\s+run\s+rate|run\s+rate)\s*(?:is|of|:|=)?\s*([0-9]+(?:\.[0-9]+)?)\s+runs?\s+per\s+over",
+                answer_lower,
+            )
+            if any(abs(float(value) - required_run_rate) > 0.011 for value in rr_mentions):
+                unit_error = True
+            # Check the explicitly stated wickets remaining when the answer gives it.
+            remaining_mentions = re.findall(r"(\d+)\s+wickets?\s+(?:remain|remaining|left)", answer_lower)
+            if any(int(value) != 10 - wickets for value in remaining_mentions):
+                unit_error = True
+
+        if unit_error:
+            overs_remaining = balls / 6.0
+            if balls == 0:
+                reply = (
+                    f"The chase has no balls remaining. The batting team needs "
+                    f"{required} more runs, so it cannot complete the chase "
+                    f"through normal play. The model probability is only an estimate."
+                )
+            else:
+                wicket_text = f"{10 - wickets} wickets remain" if wickets < 10 else "all 10 wickets have fallen"
+                probability_text = (
+                    f" The model-estimated batting-team win probability is {current_probability:.1f}%."
+                    if current_probability is not None else ""
+                )
+                reply = (
+                    f"Here are the verified calculations: the batting team has "
+                    f"{score} runs and has lost {wickets} wickets. It needs "
+                    f"{required} runs from {balls} balls, which is {overs_remaining:.1f} overs. "
+                    f"The required run rate is {required_run_rate:.2f} runs per over, "
+                    f"and the required average is {runs_per_ball:.2f} runs per ball. "
+                    f"{wicket_text.capitalize()}. The chase is difficult, so the team needs "
+                    f"frequent boundaries, smart strike rotation, and to avoid further wickets. "
+                    f"These tactics cannot guarantee a win.{probability_text}"
+                )
+
+    return jsonify({"reply": reply})
+
+
+# --------------------------------------------------
+# 8. START APPLICATION
+# --------------------------------------------------
+
+if __name__ == "__main__":
+    app.run(
+        debug=False,
+        host="127.0.0.1",
+        port=5000,
+    )

@@ -1,0 +1,22 @@
+HELD-OUT MATCH RELIABILITY REPORT
+========================================
+Training matches: 730
+Calibration matches: 244
+Test matches: 244
+Test states: 27750
+Test outcome counts: {1: 14914, 0: 12836}
+Raw Random Forest: accuracy=0.7668, Brier=0.1592, log_loss=0.5076
+Calibrated model: accuracy=0.7669, Brier=0.1583, log_loss=0.4841
+
+CALIBRATION BINS
+Mean predicted probability | Observed win rate
+0.330 | 0.426 (n=2775)
+0.210 | 0.262 (n=2775)
+0.477 | 0.488 (n=2775)
+0.619 | 0.620 (n=2775)
+0.732 | 0.695 (n=2775)
+0.811 | 0.810 (n=2775)
+0.867 | 0.908 (n=2775)
+0.881 | 0.978 (n=2775)
+0.141 | 0.169 (n=2775)
+0.120 | 0.018 (n=2775)
