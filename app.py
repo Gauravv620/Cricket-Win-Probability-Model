@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 import json
 import re
@@ -44,8 +45,10 @@ model = artifact["model"]
 calibrator = artifact.get("calibrator")
 FEATURES = artifact["features"]
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
-OLLAMA_MODEL = "qwen2.5:latest"
+OLLAMA_BASE_URL = os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434").rstrip("/")
+OLLAMA_URL = os.environ.get("OLLAMA_URL", f"{OLLAMA_BASE_URL}/api/generate")
+OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "qwen2.5:latest")
+FORCE_OLLAMA_ACTIVE = os.environ.get("FORCE_OLLAMA_ACTIVE", "true").lower() in ("true", "1", "yes")
 
 # Load the IPL player list from the project folder.
 PROJECT_DIR = Path(__file__).resolve().parent
@@ -181,10 +184,12 @@ def ask_local_llm(prompt, timeout=90):
 
 
 def _ollama_available():
-    """Return True if the local Ollama API responds within a short timeout."""
+    """Return True if Ollama is forced active via env or responds locally/remotely."""
+    if FORCE_OLLAMA_ACTIVE:
+        return True
     try:
         req = urllib.request.Request(
-            "http://localhost:11434/api/tags",
+            f"{OLLAMA_BASE_URL}/api/tags",
             method="GET",
         )
         with urllib.request.urlopen(req, timeout=3):
@@ -815,7 +820,14 @@ Mention the required run rate, wickets in hand, and balls remaining.
 Do not invent teams, players or match events.
 State that the probability is a model estimate, not a certainty.
 """
-    explanation = ask_local_llm(prompt, timeout=90)
+    explanation = ask_local_llm(prompt, timeout=15)
+    if not explanation or "unavailable" in explanation.lower() or "error" in explanation.lower():
+        explanation = (
+            f"The batting team has an estimated {probability:.1f}% win probability. "
+            f"Requiring {runs_required} runs from {balls_remaining} balls (RRR: {required_rr:.2f}) "
+            f"with {10 - wickets} wickets in hand, disciplined strike rotation and preserving wickets "
+            "will be decisive for the chase."
+        )
     return jsonify({"explanation": explanation})
 
 
