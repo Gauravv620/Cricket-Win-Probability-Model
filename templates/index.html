@@ -1791,6 +1791,7 @@
   const autocompletePopover = document.getElementById('autocomplete-popover');
 
   const chatHistory = [];
+  const API_BASE = window.API_BASE_URL || '';
   let isPredicting = false;
   let debounceTimer = null;
 
@@ -1960,7 +1961,7 @@
     };
 
     try {
-      const res = await fetch('/api/predict', {
+      const res = await fetch(`${API_BASE}/api/predict`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
@@ -2109,7 +2110,7 @@
     aiCommentary.innerHTML = `<span class="typing-dots"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></span> Analyzing tactical match situation...`;
 
     try {
-      const res = await fetch('/api/explain', {
+      const res = await fetch(`${API_BASE}/api/explain`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ match_state: matchState, probability: probability })
@@ -2274,7 +2275,7 @@
         </div>
       </div>
     `;
-    fetch('/chat', {
+    fetch(`${API_BASE}/chat`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ message: 'reset session', history: [] })
@@ -2308,7 +2309,7 @@
     };
 
     try {
-      const res = await fetch('/chat', {
+      const res = await fetch(`${API_BASE}/chat`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -2363,7 +2364,7 @@
         const searchSeed = words.length <= 3 ? val : words.slice(-2).join(' ');
 
         try {
-          const res = await fetch(`/api/players/search?q=${encodeURIComponent(searchSeed)}`);
+          const res = await fetch(`${API_BASE}/api/players/search?q=${encodeURIComponent(searchSeed)}`);
           if (!res.ok) { closeAutocomplete(); return; }
           const players = await res.json();
           if (!players || !players.length) {
@@ -2592,7 +2593,7 @@
   // Dynamic System Health Verification
   async function checkSystemHealth() {
     try {
-      const res = await fetch('/api/health');
+      const res = await fetch(`${API_BASE}/api/health`);
       if (res.ok) {
         const data = await res.json();
         const badge = document.getElementById('ollama-status-text');

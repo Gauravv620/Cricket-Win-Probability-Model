@@ -1,0 +1,24 @@
+# Virtual Environments
+.venv/
+.venv_old/
+env/
+venv/
+ENV/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+
+# Backup and temp files
+*.backup
+*_backup.py
+scratch_script.js
+
+# OS / Editor artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

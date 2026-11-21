@@ -1,0 +1,2661 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CricPulse AI — Real-Time Win Probability & Strategy Cockpit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================================================
+       DESIGN SYSTEM & CSS VARIABLES
+       ========================================================================== */
+    :root {
+      --bg-base: #060911;
+      --bg-surface: #0b1120;
+      --bg-card: rgba(14, 23, 42, 0.75);
+      --bg-card-subtle: rgba(18, 30, 54, 0.6);
+      --bg-card-elevated: #131f38;
+      --bg-input: #080d1a;
+      
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-medium: rgba(255, 255, 255, 0.14);
+      --border-active: rgba(16, 185, 129, 0.5);
+
+      --text-white: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --emerald: #10b981;
+      --emerald-glow: rgba(16, 185, 129, 0.35);
+      --emerald-bg: rgba(16, 185, 129, 0.12);
+
+      --cyan: #38bdf8;
+      --cyan-glow: rgba(56, 189, 248, 0.3);
+      --cyan-bg: rgba(56, 189, 248, 0.12);
+
+      --amber: #f59e0b;
+      --amber-glow: rgba(245, 158, 11, 0.35);
+      --amber-bg: rgba(245, 158, 11, 0.12);
+
+      --rose: #f43f5e;
+      --rose-glow: rgba(244, 63, 94, 0.35);
+      --rose-bg: rgba(244, 63, 94, 0.12);
+
+      --indigo: #6366f1;
+
+      --radius-sm: 6px;
+      --radius-md: 10px;
+      --radius-lg: 14px;
+      --radius-full: 9999px;
+
+      --transition-fast: 0.15s ease;
+      --transition-normal: 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+      --transition-smooth: 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100vh;
+      width: 100vw;
+      background-color: var(--bg-base);
+      color: var(--text-white);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Ambient Stadium Lighting Effect */
+    body::before {
+      content: "";
+      position: fixed;
+      top: -20%;
+      left: 30%;
+      width: 50vw;
+      height: 50vh;
+      background: radial-gradient(circle, rgba(16, 185, 129, 0.08) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+    body::after {
+      content: "";
+      position: fixed;
+      bottom: -15%;
+      right: 15%;
+      width: 45vw;
+      height: 45vh;
+      background: radial-gradient(circle, rgba(56, 189, 248, 0.06) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ==========================================================================
+       APP SHELL & HEADER
+       ========================================================================== */
+    .app-shell {
+      position: relative;
+      z-index: 1;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .top-navbar {
+      height: 52px;
+      flex-shrink: 0;
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(11, 17, 32, 0.85);
+      backdrop-filter: blur(16px);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .brand-section {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 800;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+      background: linear-gradient(135deg, #f8fafc 40%, #10b981 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .brand-badge {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      padding: 3px 8px;
+      border-radius: var(--radius-full);
+      background: var(--emerald-bg);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .pulse-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 8px var(--emerald);
+      animation: pulseAnim 2s infinite ease-in-out;
+    }
+
+    @keyframes pulseAnim {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .preset-chips-container {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .preset-chips-container::-webkit-scrollbar { display: none; }
+
+    .preset-chip-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: var(--transition-fast);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .preset-chip-btn:hover {
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.4);
+      color: var(--text-white);
+      transform: translateY(-1px);
+    }
+
+    .system-status {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .status-tag {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: var(--radius-full);
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+    }
+
+    /* ==========================================================================
+       ONE-SCREEN DASHBOARD GRID
+       ========================================================================== */
+    .dashboard-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 330px minmax(480px, 1fr) 380px;
+      gap: 14px;
+      padding: 12px 18px 14px 18px;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .panel {
+      background: var(--bg-card);
+      backdrop-filter: blur(14px);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+      position: relative;
+    }
+
+    .panel-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(255, 255, 255, 0.015);
+      flex-shrink: 0;
+    }
+
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .panel-title svg {
+      color: var(--emerald);
+    }
+
+    .panel-body {
+      flex: 1;
+      padding: 14px 16px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .panel-body::-webkit-scrollbar {
+      width: 5px;
+    }
+    .panel-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 4px;
+    }
+
+    /* ==========================================================================
+       COLUMN 1: MATCH SITUATION & INPUTS
+       ========================================================================== */
+    .input-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .input-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .sync-badge {
+      font-size: 10px;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-weight: 500;
+    }
+
+    .dual-input-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .stepper-container {
+      display: flex;
+      align-items: center;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      transition: var(--transition-fast);
+    }
+
+    .stepper-container:focus-within {
+      border-color: var(--border-active);
+      box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.15);
+    }
+
+    .stepper-btn {
+      width: 32px;
+      height: 36px;
+      background: rgba(255, 255, 255, 0.03);
+      border: none;
+      color: var(--text-muted);
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition-fast);
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .stepper-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-white);
+    }
+
+    .stepper-input {
+      flex: 1;
+      width: 100%;
+      min-width: 0;
+      height: 36px;
+      background: transparent;
+      border: none;
+      color: var(--text-white);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      outline: none;
+      -moz-appearance: textfield;
+    }
+    .stepper-input::-webkit-outer-spin-button,
+    .stepper-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    /* Interactive Wicket Selector Pills */
+    .wicket-pills-wrap {
+      display: grid;
+      grid-template-columns: repeat(10, 1fr);
+      gap: 4px;
+      background: var(--bg-input);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .wicket-pill {
+      height: 28px;
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      font-weight: 700;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition-fast);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .wicket-pill:hover {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-white);
+    }
+
+    .wicket-pill.active {
+      background: var(--emerald);
+      color: #04140b;
+      box-shadow: 0 0 10px var(--emerald-glow);
+    }
+
+    /* Balls Range Slider */
+    .slider-box {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .slider-header-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+    }
+
+    .slider-val-large {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .slider-sub-val {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .modern-range {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #1e293b;
+      outline: none;
+      -webkit-appearance: none;
+      cursor: pointer;
+    }
+
+    .modern-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: var(--cyan);
+      box-shadow: 0 0 8px var(--cyan-glow);
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      transition: transform 0.1s ease;
+    }
+    .modern-range::-webkit-slider-thumb:hover {
+      transform: scale(1.2);
+    }
+
+    /* Equation Summary Card */
+    .equation-card {
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      font-size: 12px;
+      line-height: 1.5;
+      color: var(--text-muted);
+    }
+
+    .equation-card strong {
+      color: var(--text-white);
+    }
+
+    .primary-calc-btn {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #04160d;
+      font-weight: 700;
+      font-size: 13px;
+      border: none;
+      border-radius: var(--radius-md);
+      padding: 12px 18px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: var(--transition-fast);
+      box-shadow: 0 4px 14px var(--emerald-glow);
+    }
+
+    .primary-calc-btn:hover {
+      background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 18px var(--emerald-glow);
+    }
+
+    .primary-calc-btn:active {
+      transform: translateY(0);
+    }
+
+    /* ==========================================================================
+       COLUMN 2: LIVE PROBABILITY COCKPIT & WHAT-IF CHART
+       ========================================================================== */
+    .battle-meter-container {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .battle-labels {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      font-size: 12px;
+    }
+
+    .team-badge-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+    }
+
+    .battle-bar-track {
+      height: 12px;
+      background: #334155;
+      border-radius: var(--radius-full);
+      overflow: hidden;
+      display: flex;
+      position: relative;
+    }
+
+    .battle-bar-batting {
+      height: 100%;
+      background: linear-gradient(90deg, #059669 0%, #10b981 100%);
+      transition: width var(--transition-smooth);
+      box-shadow: 0 0 12px var(--emerald-glow);
+    }
+
+    .battle-bar-bowling {
+      height: 100%;
+      background: linear-gradient(90deg, #4f46e5 0%, #6366f1 100%);
+      transition: width var(--transition-smooth);
+    }
+
+    /* Hero Gauge & Telemetry Block */
+    .hero-analytics-row {
+      display: grid;
+      grid-template-columns: 200px 1fr;
+      gap: 12px;
+      align-items: center;
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+    }
+
+    .radial-gauge-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .gauge-svg {
+      width: 145px;
+      height: 145px;
+      transform: rotate(-90deg);
+    }
+
+    .gauge-bg-ring {
+      fill: none;
+      stroke: rgba(255, 255, 255, 0.06);
+      stroke-width: 10;
+    }
+
+    .gauge-val-ring {
+      fill: none;
+      stroke: var(--emerald);
+      stroke-width: 10;
+      stroke-linecap: round;
+      stroke-dasharray: 377;
+      stroke-dashoffset: 80;
+      transition: stroke-dashoffset 0.8s cubic-bezier(0.16, 1, 0.3, 1), stroke 0.4s ease;
+      filter: drop-shadow(0 0 6px var(--emerald-glow));
+    }
+
+    .gauge-center-content {
+      position: absolute;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .gauge-pct-number {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 30px;
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1;
+      color: var(--text-white);
+    }
+
+    .gauge-pct-symbol {
+      font-size: 16px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .gauge-status-badge {
+      font-size: 9px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-top: 3px;
+      padding: 2px 7px;
+      border-radius: var(--radius-full);
+      background: var(--emerald-bg);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    /* Telemetry 4-Pack */
+    .telemetry-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .telemetry-card {
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .telemetry-title {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .telemetry-val {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-white);
+    }
+
+    .telemetry-sub {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    /* What-If Chart Card */
+    .chart-container-box {
+      flex: 1;
+      min-height: 180px;
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+    }
+
+    .chart-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .chart-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .svg-chart-wrapper {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    .svg-chart-wrapper svg {
+      width: 100%;
+      height: 100%;
+      max-height: 220px;
+      overflow: visible;
+    }
+
+    /* Interactive Graph Point Tooltip */
+    #chart-tooltip {
+      position: absolute;
+      display: none;
+      padding: 5px 9px;
+      background: #0f172a;
+      border: 1px solid var(--emerald);
+      border-radius: var(--radius-sm);
+      color: var(--text-white);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      pointer-events: none;
+      z-index: 10;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      white-space: nowrap;
+    }
+
+    /* ==========================================================================
+       COLUMN 3: AI INTELLIGENCE & STRATEGY CHATBOT
+       ========================================================================== */
+    .ai-col-wrap {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      gap: 10px;
+    }
+
+    .ai-commentary-card {
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .ai-commentary-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ai-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--cyan);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .commentary-text {
+      font-size: 12px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      min-height: 48px;
+    }
+
+    /* Interactive Chatbot Container */
+    .chatbot-wrap {
+      flex: 1;
+      background: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    .chat-messages-scroll {
+      flex: 1;
+      padding: 12px;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-height: 0;
+    }
+
+    .chat-bubble {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      max-width: 88%;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .chat-bubble.assistant {
+      align-self: flex-start;
+    }
+
+    .chat-bubble.user {
+      align-self: flex-end;
+    }
+
+    .bubble-author {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .chat-bubble.assistant .bubble-author {
+      color: var(--emerald);
+    }
+
+    .chat-bubble.user .bubble-author {
+      color: var(--cyan);
+      text-align: right;
+    }
+
+    .bubble-content {
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      line-height: 1.5;
+      word-break: break-word;
+      position: relative;
+    }
+
+    .chat-bubble.assistant .bubble-content {
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.22);
+      color: #f1f5f9;
+      border-top-left-radius: 2px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    .chat-bubble.user .bubble-content {
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.28);
+      color: #ffffff;
+      border-top-right-radius: 2px;
+    }
+
+    /* Enhanced Sports Card & Bullet Layout */
+    .chat-stat-header {
+      font-size: 13px;
+      font-weight: 700;
+      color: #38bdf8;
+      margin-bottom: 6px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .chat-bullet-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin: 3px 0;
+      font-size: 12px;
+      line-height: 1.5;
+    }
+    .bullet-icon {
+      color: var(--emerald);
+      font-size: 10px;
+      margin-top: 2px;
+      flex-shrink: 0;
+    }
+    .bubble-actions-row {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      margin-top: 4px;
+      gap: 6px;
+    }
+    .bubble-copy-btn {
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: var(--text-dim);
+      font-size: 9px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition-fast);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .bubble-copy-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-white);
+      border-color: rgba(255, 255, 255, 0.3);
+    }
+
+    /* Autocomplete Popover */
+    .autocomplete-popover {
+      position: absolute;
+      bottom: 50px;
+      left: 10px;
+      right: 10px;
+      background: #0b1426;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      border-radius: var(--radius-md);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+      max-height: 200px;
+      overflow-y: auto;
+      z-index: 50;
+      display: none;
+      backdrop-filter: blur(14px);
+    }
+    .autocomplete-item {
+      padding: 7px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      cursor: pointer;
+      transition: var(--transition-fast);
+    }
+    .autocomplete-item:last-child { border-bottom: none; }
+    .autocomplete-item:hover, .autocomplete-item.active {
+      background: rgba(56, 189, 248, 0.14);
+    }
+    .autocomplete-name {
+      font-weight: 600;
+      color: var(--text-white);
+      font-size: 11px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .autocomplete-badges {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10px;
+      color: var(--text-muted);
+      display: flex;
+      gap: 8px;
+    }
+
+    /* Typing Dots Indicator */
+    .typing-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: var(--radius-full);
+      width: fit-content;
+    }
+    .typing-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--emerald);
+      animation: typingBounce 1.2s infinite ease-in-out;
+    }
+    .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes typingBounce {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1.1); opacity: 1; }
+    }
+
+    /* Prompt Chips Row */
+    .prompt-chips-row {
+      padding: 6px 10px;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      border-top: 1px solid var(--border-subtle);
+      background: rgba(255, 255, 255, 0.01);
+    }
+    .prompt-chips-row::-webkit-scrollbar { display: none; }
+
+    .prompt-chip {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: var(--transition-fast);
+    }
+
+    .prompt-chip:hover {
+      background: rgba(56, 189, 248, 0.12);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--cyan);
+    }
+
+    /* Chat Input Form */
+    .chat-input-bar {
+      padding: 8px 10px;
+      border-top: 1px solid var(--border-subtle);
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      background: rgba(11, 18, 33, 0.9);
+    }
+
+    .chat-text-input {
+      flex: 1;
+      height: 34px;
+      background: var(--bg-card-subtle);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 0 10px;
+      color: var(--text-white);
+      font-size: 12px;
+      outline: none;
+      transition: var(--transition-fast);
+    }
+
+    .chat-text-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.15);
+    }
+
+    .chat-send-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-md);
+      background: var(--cyan);
+      border: none;
+      color: #031422;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: var(--transition-fast);
+      flex-shrink: 0;
+    }
+
+    .chat-send-btn:hover {
+      background: #7dd3fc;
+      transform: scale(1.04);
+    }
+
+    .chat-send-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    /* Shimmer Skeleton Effect */
+    .skeleton-shimmer {
+      background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+      background-size: 200% 100%;
+      animation: shimmer 1.5s infinite;
+      border-radius: var(--radius-sm);
+    }
+
+    @keyframes shimmer {
+      0% { background-position: -200% 0; }
+      100% { background-position: 200% 0; }
+    }
+
+    /* Mobile / Responsive Tabs (hidden on desktop) */
+    .mobile-tab-bar {
+      display: none;
+    }
+
+    /* ==========================================================================
+       MEDIA QUERIES FOR RESPONSIVENESS
+       ========================================================================== */
+    @media (max-width: 1100px) {
+      .dashboard-grid {
+        grid-template-columns: 290px minmax(380px, 1fr) 320px;
+        gap: 10px;
+        padding: 10px;
+      }
+      .hero-analytics-row {
+        grid-template-columns: 160px 1fr;
+      }
+      .gauge-svg {
+        width: 125px;
+        height: 125px;
+      }
+      .gauge-pct-number {
+        font-size: 24px;
+      }
+    }
+
+    @media (max-width: 960px) {
+      html, body {
+        overflow-y: auto;
+        height: auto;
+      }
+      .app-shell {
+        height: auto;
+        min-height: 100vh;
+      }
+      .dashboard-grid {
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+        gap: 14px;
+      }
+      .panel {
+        min-height: auto;
+      }
+      .chart-container-box {
+        min-height: 240px;
+      }
+      .chatbot-wrap {
+        height: 360px;
+      }
+    }
+  
+    /* Pro Broadcast Ticker Bar */
+    .ticker-bar {
+      height: 28px;
+      background: #080d1a;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      padding: 0 16px;
+      font-size: 11px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-muted);
+      overflow: hidden;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 2;
+    }
+    .ticker-badge {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      padding: 2px 7px;
+      border-radius: var(--radius-sm);
+      font-weight: 700;
+      font-size: 9px;
+      letter-spacing: 0.05em;
+      margin-right: 12px;
+      white-space: nowrap;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .ticker-marquee-track {
+      flex: 1;
+      overflow: hidden;
+      white-space: nowrap;
+      position: relative;
+    }
+    .ticker-text {
+      display: inline-block;
+      white-space: nowrap;
+      padding-left: 100%;
+      animation: tickerMarquee 38s linear infinite;
+    }
+    @keyframes tickerMarquee {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+    .ticker-marquee-track:hover .ticker-text {
+      animation-play-state: paused;
+    }
+
+    /* Pro Chat Category Tabs */
+    .chat-category-tabs {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-bottom: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding-bottom: 2px;
+    }
+    .chat-category-tabs::-webkit-scrollbar { display: none; }
+    .category-tab-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: var(--radius-full);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: var(--transition-fast);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .category-tab-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-white);
+    }
+    .category-tab-btn.active {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #38bdf8;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.2);
+    }
+
+    /* Export Scouting Report Button */
+    .export-scouting-btn {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-dim);
+      font-size: 10px;
+      font-weight: 600;
+      padding: 3px 8px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: var(--transition-fast);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .export-scouting-btn:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-white);
+      border-color: rgba(255, 255, 255, 0.25);
+    }
+
+    /* Keyboard Shortcut Hint */
+    .kbd-shortcut-hint {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: 9px;
+      font-family: 'JetBrains Mono', monospace;
+      color: var(--text-dim);
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+  </style>
+</head>
+<body>
+
+<div class="app-shell">
+
+  <!-- TOP APP BAR -->
+  <header class="top-navbar">
+    <div class="brand-section">
+      <div class="brand-logo">
+        <span>🏏</span> CRIC-PULSE AI
+      </div>
+      <div class="brand-badge">
+        <span class="pulse-dot"></span> ML ENGINE LIVE
+      </div>
+    </div>
+
+    <!-- Match Scenario Presets Bar -->
+    <div class="preset-chips-container">
+      <button type="button" class="preset-chip-btn" onclick="applyPreset(120, 3, 48, 65, 185)">
+        ⚡ Balanced (65 off 48)
+      </button>
+      <button type="button" class="preset-chip-btn" onclick="applyPreset(168, 6, 12, 18, 186)">
+        🔥 Nail Biter (18 off 12)
+      </button>
+      <button type="button" class="preset-chip-btn" onclick="applyPreset(142, 4, 18, 44, 186)">
+        💥 Death Overs (44 off 18)
+      </button>
+      <button type="button" class="preset-chip-btn" onclick="applyPreset(135, 2, 42, 35, 170)">
+        🛡️ Cruising (35 off 42)
+      </button>
+      <button type="button" class="preset-chip-btn" onclick="applyPreset(161, 5, 2, 10, 171)" title="CSK vs GT 2023 Final (10 off 2 balls)">
+        👑 CSK '23 Final (10 off 2)
+      </button>
+      <button type="button" class="preset-chip-btn" onclick="applyPreset(148, 7, 1, 2, 150)" title="MI vs CSK 2019 Final (2 off 1 ball)">
+        🔥 MI '19 Final (2 off 1)
+      </button>
+      <button type="button" class="preset-chip-btn" onclick="applyPreset(176, 7, 6, 29, 205)" title="KKR Rinku 5 Sixes (29 off 6 balls)">
+        🚀 Rinku 5x6s (29 off 6)
+      </button>
+    </div>
+
+    <!-- System Badges -->
+    <div class="system-status">
+      <div class="status-tag">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+        <span>RandomForest + Calibrated</span>
+      </div>
+      <div class="status-tag">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></svg>
+        <span id="ollama-status-text">Ollama Active</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Broadcast Live Telemetry Marquee Bar -->
+  <div class="ticker-bar">
+    <div class="ticker-badge">
+      <span class="pulse-dot" style="background:var(--emerald);"></span>
+      TELEMETRY BROADCAST
+    </div>
+    <div class="ticker-marquee-track">
+      <span id="live-ticker-text" class="ticker-text">
+        MATCH SITUATION: TARGET 185 &bull; NEED 65 OFF 48 BALLS &bull; CRR: 10.00 RPO &bull; RRR: 8.13 RPO &bull; WIN PROBABILITY: 81.0% (BATTING TEAM FAVORED) &bull; 7 WICKETS IN HAND &bull; PRESSURE DELTA: +1.87 &bull; DOT SHOCK: -11.4% &bull; BOUNDARY DEMAND: 1 PER 7.5b &bull; 807 IPL PLAYERS INDEXED &bull; ALL 17 SEASONS (2008-2024) DATABASE LIVE &bull;
+      </span>
+    </div>
+  </div>
+
+
+  <!-- 3-COLUMN INTEGRATED ONE-SCREEN DASHBOARD -->
+  <main class="dashboard-grid">
+
+    <!-- ==========================================
+         PANEL 1: MATCH SITUATION & CONTROLS
+         ========================================== -->
+    <section class="panel">
+      <div class="panel-header">
+        <span class="panel-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+          Match Situation
+        </span>
+        <button type="button" class="preset-chip-btn" onclick="resetDefaults()" style="padding: 3px 8px; font-size: 10px;">
+          ↺ Reset
+        </button>
+      </div>
+
+      <div class="panel-body">
+        
+        <!-- Target and Current Score Grid -->
+        <div class="dual-input-grid">
+          <!-- Target Score -->
+          <div class="input-row">
+            <div class="input-label-row">
+              <label for="target">Target</label>
+            </div>
+            <div class="stepper-container">
+              <button type="button" class="stepper-btn" onclick="adjustStep('target', -1)">−</button>
+              <input id="target" type="number" min="1" max="1000" value="185" class="stepper-input">
+              <button type="button" class="stepper-btn" onclick="adjustStep('target', 1)">+</button>
+            </div>
+          </div>
+
+          <!-- Current Score -->
+          <div class="input-row">
+            <div class="input-label-row">
+              <label for="score">Current Score</label>
+            </div>
+            <div class="stepper-container">
+              <button type="button" class="stepper-btn" onclick="adjustStep('score', -1)">−</button>
+              <input id="score" type="number" min="0" max="1000" value="120" class="stepper-input">
+              <button type="button" class="stepper-btn" onclick="adjustStep('score', 1)">+</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Runs Required with Auto-Sync Lock -->
+        <div class="input-row">
+          <div class="input-label-row">
+            <label for="runs_required">Runs Required</label>
+            <span class="sync-badge">
+              <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              Auto-Synced
+            </span>
+          </div>
+          <div class="stepper-container">
+            <button type="button" class="stepper-btn" onclick="adjustStep('runs_required', -1)">−</button>
+            <input id="runs_required" type="number" min="1" max="1000" value="65" class="stepper-input">
+            <button type="button" class="stepper-btn" onclick="adjustStep('runs_required', 1)">+</button>
+          </div>
+        </div>
+
+        <!-- Wickets Lost Selector -->
+        <div class="input-row">
+          <div class="input-label-row">
+            <label>Wickets Lost: <span id="wickets-val-text" style="color: var(--text-white); font-family: 'JetBrains Mono', monospace;">3</span></label>
+            <span style="font-size: 10px; color: var(--text-dim);" id="wickets-in-hand-label">7 in hand</span>
+          </div>
+          <input type="hidden" id="wickets" value="3">
+          <div class="wicket-pills-wrap">
+            
+            <button type="button" class="wicket-pill " onclick="selectWickets(0)">
+              0
+            </button>
+            
+            <button type="button" class="wicket-pill " onclick="selectWickets(1)">
+              1
+            </button>
+            
+            <button type="button" class="wicket-pill " onclick="selectWickets(2)">
+              2
+            </button>
+            
+            <button type="button" class="wicket-pill active" onclick="selectWickets(3)">
+              3
+            </button>
+            
+            <button type="button" class="wicket-pill " onclick="selectWickets(4)">
+              4
+            </button>
+            
+            <button type="button" class="wicket-pill " onclick="selectWickets(5)">
+              5
+            </button>
+            
+            <button type="button" class="wicket-pill " onclick="selectWickets(6)">
+              6
+            </button>
+            
+            <button type="button" class="wicket-pill " onclick="selectWickets(7)">
+              7
+            </button>
+            
+            <button type="button" class="wicket-pill " onclick="selectWickets(8)">
+              8
+            </button>
+            
+            <button type="button" class="wicket-pill " onclick="selectWickets(9)">
+              9
+            </button>
+            
+          </div>
+        </div>
+
+        <!-- Balls Remaining Interactive Range -->
+        <div class="input-row">
+          <div class="slider-box">
+            <div class="slider-header-stats">
+              <span style="font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase;">Balls Remaining</span>
+              <div>
+                <span id="balls-display-num" class="slider-val-large">48</span>
+                <span class="slider-sub-val" id="overs-display-num">(8.0 ov)</span>
+              </div>
+            </div>
+            <input id="balls_remaining" type="range" min="1" max="120" value="48" class="modern-range">
+            <div style="display: flex; justify-content: space-between; font-size: 10px; color: var(--text-dim);">
+              <span>1 ball (Last ball)</span>
+              <span>60 balls (10 ov)</span>
+              <span>120 balls (Innings start)</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Chase Equation Pill -->
+        <div class="equation-card">
+          Chase Equation: Need <strong id="eq-runs">65</strong> runs from <strong id="eq-balls">48</strong> balls. Current rate is <strong id="eq-crr">10.00</strong> RPO; required rate is <strong id="eq-rrr">8.13</strong> RPO.
+        </div>
+
+        <!-- Recalculate Live Trigger Button -->
+        <button type="button" id="recalc-btn" class="primary-calc-btn" onclick="executePrediction()">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+          <span id="recalc-btn-text">Recalculate Probability</span>
+        </button>
+
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PANEL 2: LIVE PROBABILITY COCKPIT & WHAT-IF
+         ========================================== -->
+    <section class="panel">
+      <div class="panel-header">
+        <span class="panel-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+          Live Win Probability Cockpit
+        </span>
+        <div style="display: flex; align-items: center; gap: 8px;">
+          <button type="button" class="export-scouting-btn" onclick="exportScoutingReport()" title="Copy Match Chase Dossier to Clipboard">
+            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+            <span id="export-btn-label">Copy Scouting Report</span>
+          </button>
+          <span id="hero-timestamp" style="font-size: 10px; color: var(--text-dim); font-family: 'JetBrains Mono', monospace;">LIVE TELEMETRY</span>
+        </div>
+      </div>
+
+      <div class="panel-body">
+
+        <!-- Head-to-Head Win Probability Bar -->
+        <div class="battle-meter-container">
+          <div class="battle-labels">
+            <div class="team-badge-wrap" style="color: var(--emerald);">
+              <span>🏏 Batting Team</span>
+              <strong id="bar-bat-pct" style="font-family: 'JetBrains Mono', monospace;">80.1%</strong>
+            </div>
+            <div class="team-badge-wrap" style="color: #818cf8;">
+              <strong id="bar-bowl-pct" style="font-family: 'JetBrains Mono', monospace;">19.9%</strong>
+              <span>Bowling Team 🎯</span>
+            </div>
+          </div>
+          <div class="battle-bar-track">
+            <div id="battle-bar-fill" class="battle-bar-batting" style="width: 80.06735345289589%;"></div>
+            <div class="battle-bar-bowling" style="flex: 1;"></div>
+          </div>
+        </div>
+
+        <!-- Radial Gauge & Telemetry Row -->
+        <div class="hero-analytics-row">
+          
+          <!-- Radial Gauge -->
+          <div class="radial-gauge-wrapper">
+            <svg class="gauge-svg" viewBox="0 0 140 140">
+              <circle class="gauge-bg-ring" cx="70" cy="70" r="55"></circle>
+              <circle id="radial-gauge-ring" class="gauge-val-ring" cx="70" cy="70" r="55"></circle>
+            </svg>
+            <div class="gauge-center-content">
+              <div>
+                <span id="gauge-number" class="gauge-pct-number">80.1</span><span class="gauge-pct-symbol">%</span>
+              </div>
+              <div id="gauge-status-badge" class="gauge-status-badge">FAVORED TO WIN</div>
+            </div>
+          </div>
+
+          <!-- 4 Telemetry Metrics -->
+          <div class="telemetry-grid">
+            <!-- Current Run Rate -->
+            <div class="telemetry-card">
+              <span class="telemetry-title">Current Run Rate</span>
+              <span id="stat-crr" class="telemetry-val" style="color: var(--cyan);">10.00</span>
+              <span id="stat-crr-sub" class="telemetry-sub">Scored 120 / 12.0 ov</span>
+            </div>
+
+            <!-- Required Run Rate -->
+            <div class="telemetry-card">
+              <span class="telemetry-title">Required Run Rate</span>
+              <span id="stat-rrr" class="telemetry-val" style="color: var(--amber);">8.12</span>
+              <span id="stat-rrr-sub" class="telemetry-sub">Target 8.13 RPO</span>
+            </div>
+
+            <!-- Pressure Delta -->
+            <div class="telemetry-card">
+              <span class="telemetry-title">RPO Pressure Delta</span>
+              <span id="stat-delta" class="telemetry-val" style="color: var(--emerald);">+1.87</span>
+              <span id="stat-delta-sub" class="telemetry-sub">CRR exceeds RRR</span>
+            </div>
+
+            <!-- Balls & Overs Remaining -->
+            <div class="telemetry-card">
+              <span class="telemetry-title">Balls / Overs Left</span>
+              <span id="stat-balls-overs" class="telemetry-val">48b (8.0 ov)</span>
+              <span id="stat-wickets-hand" class="telemetry-sub">7 wickets in hand</span>
+            </div>
+
+            <!-- Metric 5: Dot Ball Shock Index -->
+            <div class="telemetry-card">
+              <span class="telemetry-title">Dot Ball Shock</span>
+              <span id="stat-dot-pressure" class="telemetry-val" style="color: var(--amber);">-11.4%</span>
+              <span id="stat-dot-sub" class="telemetry-sub">If next 6 balls are dots</span>
+            </div>
+
+            <!-- Metric 6: Boundary Demand Rate -->
+            <div class="telemetry-card">
+              <span class="telemetry-title">Boundary Demand</span>
+              <span id="stat-boundary-rate" class="telemetry-val" style="color: #a78bfa;">1 per 7.5b</span>
+              <span id="stat-boundary-sub" class="telemetry-sub">~6 boundaries required</span>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- What-If Sensitivity Chart Box -->
+        <div class="chart-container-box">
+          <div class="chart-header-row">
+            <span class="chart-title">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+              What-If Sensitivity Curve (Fixed Score Trajectory)
+            </span>
+            <div class="chart-legend">
+              <div class="legend-item">
+                <span class="legend-dot" style="background: var(--emerald); box-shadow: 0 0 6px var(--emerald);"></span>
+                <span>Win Prob %</span>
+              </div>
+              <div class="legend-item">
+                <span class="legend-dot" style="background: var(--amber); box-shadow: 0 0 6px var(--amber);"></span>
+                <span>Current State</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic SVG Chart -->
+          <div class="svg-chart-wrapper" id="svg-chart-wrapper">
+            <svg id="whatif-svg" viewBox="0 0 720 250">
+              <defs>
+                <linearGradient id="probAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#10b981" stop-opacity="0.35"/>
+                  <stop offset="100%" stop-color="#10b981" stop-opacity="0.0"/>
+                </linearGradient>
+                <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="3" result="glow"/>
+                  <feComposite in="SourceGraphic" in2="glow" operator="over"/>
+                </filter>
+              </defs>
+
+              <!-- Grid Horizontal Guide Lines -->
+              <line x1="55" y1="25" x2="705" y2="25" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3"/>
+              <line x1="55" y1="75" x2="705" y2="75" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3"/>
+              <line x1="55" y1="125" x2="705" y2="125" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3"/>
+              <line x1="55" y1="175" x2="705" y2="175" stroke="rgba(255,255,255,0.06)" stroke-dasharray="3 3"/>
+              <line x1="55" y1="215" x2="705" y2="215" stroke="rgba(255,255,255,0.15)"/>
+
+              <!-- Y-Axis Labels -->
+              <text x="12" y="28" fill="#64748b" font-size="10" font-family="JetBrains Mono">100%</text>
+              <text x="18" y="128" fill="#64748b" font-size="10" font-family="JetBrains Mono">50%</text>
+              <text x="24" y="218" fill="#64748b" font-size="10" font-family="JetBrains Mono">0%</text>
+
+              <!-- Dynamic Chart Content Injected by JS/Template -->
+              <g id="chart-dynamic-group">
+                <!-- Area Gradient -->
+                <polygon id="svg-area-poly" points="58,215 55.0,98.4 163.3,48.0 271.7,48.0 380.0,47.8 488.3,47.8 596.7,47.6 705.0,60.9 705,215" fill="url(#probAreaGrad)"/>
+                
+                <!-- Main Trend Line -->
+                <polyline id="svg-trend-line" points="55.0,98.4 163.3,48.0 271.7,48.0 380.0,47.8 488.3,47.8 596.7,47.6 705.0,60.9" fill="none" stroke="#10b981" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" filter="url(#glow)"/>
+                
+                <!-- Point Markers -->
+                <g id="svg-circles-group">
+                  <circle cx="55.0" cy="98.4" r="4" fill="#10b981" data-balls="120" data-prob="59.2"/><circle cx="163.3" cy="48.0" r="4" fill="#10b981" data-balls="108" data-prob="87.2"/><circle cx="271.7" cy="48.0" r="4" fill="#10b981" data-balls="96" data-prob="87.2"/><circle cx="380.0" cy="47.8" r="4" fill="#10b981" data-balls="84" data-prob="87.4"/><circle cx="488.3" cy="47.8" r="4" fill="#10b981" data-balls="72" data-prob="87.4"/><circle cx="596.7" cy="47.6" r="4" fill="#10b981" data-balls="60" data-prob="87.4"/><circle cx="705.0" cy="60.9" r="4" fill="#10b981" data-balls="48" data-prob="80.1"/>
+                </g>
+
+                <!-- Current State Marker -->
+                <g id="svg-current-marker">
+                  
+                  <line x1="705.0" y1="25" x2="705.0" y2="215" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3"/>
+                  <circle cx="705.0" cy="60.8787637847874" r="7" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>
+                  <text x="705.0" y="48.8787637847874" text-anchor="middle" fill="#f59e0b" font-size="12" font-weight="700" font-family="JetBrains Mono">80.1%</text>
+                  
+                </g>
+              </g>
+
+              <!-- X-Axis Labels -->
+              <text id="chart-start-balls" x="55" y="235" fill="#64748b" font-size="11" font-family="JetBrains Mono">120 balls</text>
+              <text id="chart-end-balls" x="705" y="235" text-anchor="end" fill="#64748b" font-size="11" font-family="JetBrains Mono">48 balls</text>
+              <text x="380" y="242" text-anchor="middle" fill="#475569" font-size="10" font-weight="600">Hypothetical Overs Elapsed (Current Score Fixed)</text>
+            </svg>
+
+            <!-- Chart Hover Tooltip -->
+            <div id="chart-tooltip"></div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- ==========================================
+         PANEL 3: AI MATCH INTELLIGENCE & CHATBOT
+         ========================================== -->
+    <section class="panel">
+      <div class="panel-header">
+        <span class="panel-title">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Cricket AI Cockpit & Analytics
+        </span>
+        <div style="display: flex; align-items: center; gap: 6px;">
+          <button type="button" class="preset-chip-btn" onclick="clearChatHistory()" title="Clear conversation memory" style="padding: 2px 7px; font-size: 10px;">
+            ↺ Reset Chat
+          </button>
+          <span class="brand-badge" style="padding: 2px 6px; font-size: 9px;">IPL DB LIVE</span>
+        </div>
+      </div>
+
+      <div class="panel-body" style="padding: 10px; gap: 8px;">
+
+        <!-- AI Tactical Commentary Card -->
+        <div class="ai-commentary-card">
+          <div class="ai-commentary-header">
+            <span class="ai-label">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+              Tactical Overview
+            </span>
+            <button type="button" class="preset-chip-btn" onclick="fetchAIExplanation()" style="padding: 2px 7px; font-size: 10px;">
+              ⚡ Refresh
+            </button>
+          </div>
+          <p id="ai-commentary-content" class="commentary-text">
+            The batting team has an estimated 80.1% win probability. Requiring 65 runs from 48 balls (RRR: 8.12) with 7 wickets in hand, steady strike rotation and boundary management will be decisive.
+          </p>
+        </div>
+
+        <!-- Interactive AI Chatbot -->
+        <div class="chatbot-wrap" style="position: relative;">
+          
+          <!-- Message Thread -->
+          <div id="chat-messages-scroll" class="chat-messages-scroll">
+            <div class="chat-bubble assistant">
+              <span class="bubble-author">Cricket AI Analyst</span>
+              <div class="bubble-content">
+                Hello! I am your AI cricket analyst. Ask me anything like Google: <em>"score of Virat in 2016"</em>, <em>"Rohit 2023 score"</em>, <em>"who won IPL 2022"</em>, or tactical questions on this live chase!
+              </div>
+            </div>
+          </div>
+
+          <!-- Google-Style Category Filter Tabs -->
+          <div class="chat-category-tabs">
+            <button type="button" class="category-tab-btn active" onclick="switchChatCategory('popular')">🌟 Popular</button>
+            <button type="button" class="category-tab-btn" onclick="switchChatCategory('players')">🏏 Players</button>
+            <button type="button" class="category-tab-btn" onclick="switchChatCategory('teams')">🦁 Teams</button>
+            <button type="button" class="category-tab-btn" onclick="switchChatCategory('rivalries')">⚔️ Rivalries</button>
+            <button type="button" class="category-tab-btn" onclick="switchChatCategory('champions')">🏆 Champions</button>
+            <button type="button" class="category-tab-btn" onclick="switchChatCategory('tactics')">⚡ Tactics</button>
+          </div>
+
+          <!-- Dynamic Prompt Chips Row -->
+          <div id="prompt-chips-container" class="prompt-chips-row">
+            <button type="button" class="prompt-chip" onclick="sendQuickPrompt('what is the score of virat kohli in 2016 ipl')">🏏 Virat in 2016</button>
+            <button type="button" class="prompt-chip" onclick="sendQuickPrompt('score of rohit sharma in 2023 ipl')">💥 Rohit 2023</button>
+            <button type="button" class="prompt-chip" onclick="sendQuickPrompt('how many matches did CSK win')">🦁 CSK Match Wins</button>
+            <button type="button" class="prompt-chip" onclick="sendQuickPrompt('how many trophies has Mumbai Indians won')">🏆 MI Trophies</button>
+            <button type="button" class="prompt-chip" onclick="sendQuickPrompt('CSK vs MI head to head')">⚔️ CSK vs MI Rivalry</button>
+            <button type="button" class="prompt-chip" onclick="sendQuickPrompt('who won in 2022')">🏆 Who won 2022?</button>
+            <button type="button" class="prompt-chip" onclick="sendQuickPrompt('orange cap in 2023')">👑 Orange Cap 2023</button>
+          </div>
+
+          <!-- Autocomplete Popover Dropdown -->
+          <div id="autocomplete-popover" class="autocomplete-popover"></div>
+
+          <!-- Chat Input Bar -->
+          <form id="chat-form" class="chat-input-bar" onsubmit="handleChatSubmit(event)">
+            <input
+              id="chat-user-input"
+              type="text"
+              class="chat-text-input"
+              placeholder="Ask anything about any player, team, match (e.g. 'CSK vs MI', 'Rohit 2023') — Press '/' to search..."
+              autocomplete="off"
+            >
+            <button id="chat-submit-btn" type="submit" class="chat-send-btn" title="Send question">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            </button>
+          </form>
+
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- ==========================================================================
+     CLIENT-SIDE INTERACTIVE JAVASCRIPT ENGINE
+     ========================================================================== -->
+<script>
+(function() {
+  // DOM Elements
+  const targetInput = document.getElementById('target');
+  const scoreInput = document.getElementById('score');
+  const reqInput = document.getElementById('runs_required');
+  const wicketsInput = document.getElementById('wickets');
+  const ballsInput = document.getElementById('balls_remaining');
+  const ballsDisplay = document.getElementById('balls-display-num');
+  const oversDisplay = document.getElementById('overs-display-num');
+  const wicketsText = document.getElementById('wickets-val-text');
+  const wicketsHandLabel = document.getElementById('wickets-in-hand-label');
+
+  // Hero Display Elements
+  const gaugeNumber = document.getElementById('gauge-number');
+  const gaugeRing = document.getElementById('radial-gauge-ring');
+  const gaugeBadge = document.getElementById('gauge-status-badge');
+  const barBatPct = document.getElementById('bar-bat-pct');
+  const barBowlPct = document.getElementById('bar-bowl-pct');
+  const battleBarFill = document.getElementById('battle-bar-fill');
+
+  const statCrr = document.getElementById('stat-crr');
+  const statCrrSub = document.getElementById('stat-crr-sub');
+  const statRrr = document.getElementById('stat-rrr');
+  const statRrrSub = document.getElementById('stat-rrr-sub');
+  const statDelta = document.getElementById('stat-delta');
+  const statDeltaSub = document.getElementById('stat-delta-sub');
+  const statBallsOvers = document.getElementById('stat-balls-overs');
+  const statWicketsHand = document.getElementById('stat-wickets-hand');
+
+  // Equation Card
+  const eqRuns = document.getElementById('eq-runs');
+  const eqBalls = document.getElementById('eq-balls');
+  const eqCrr = document.getElementById('eq-crr');
+  const eqRrr = document.getElementById('eq-rrr');
+
+  // AI & Chat Elements
+  const aiCommentary = document.getElementById('ai-commentary-content');
+  const chatMessages = document.getElementById('chat-messages-scroll');
+  const chatInput = document.getElementById('chat-user-input');
+  const chatBtn = document.getElementById('chat-submit-btn');
+  const autocompletePopover = document.getElementById('autocomplete-popover');
+
+  const chatHistory = [];
+  const API_BASE = window.API_BASE_URL || '';
+  let isPredicting = false;
+  let debounceTimer = null;
+
+  // Initialize Gauge Ring Dash
+  const ringCircumference = 2 * Math.PI * 55; // ~345.57
+  gaugeRing.style.strokeDasharray = `${ringCircumference}`;
+  
+  function updateGaugeVisual(pct) {
+    const clamped = Math.max(0, Math.min(100, pct));
+    const offset = ringCircumference - (clamped / 100) * ringCircumference;
+    gaugeRing.style.strokeDashoffset = offset;
+
+    // Dynamic Color Mapping
+    if (clamped >= 65) {
+      gaugeRing.style.stroke = "var(--emerald)";
+      gaugeBadge.style.color = "var(--emerald)";
+      gaugeBadge.style.background = "var(--emerald-bg)";
+      gaugeBadge.textContent = "FAVORED TO WIN";
+    } else if (clamped >= 40) {
+      gaugeRing.style.stroke = "var(--amber)";
+      gaugeBadge.style.color = "var(--amber)";
+      gaugeBadge.style.background = "var(--amber-bg)";
+      gaugeBadge.textContent = "BALANCED CHASE";
+    } else {
+      gaugeRing.style.stroke = "var(--rose)";
+      gaugeBadge.style.color = "var(--rose)";
+      gaugeBadge.style.background = "var(--rose-bg)";
+      gaugeBadge.textContent = "HIGH PRESSURE";
+    }
+  }
+
+  // Animated Number Counter
+  function animateValue(elem, start, end, duration, decimals = 1) {
+    if (!elem) return;
+    const startTime = performance.now();
+    function step(currentTime) {
+      const elapsed = currentTime - startTime;
+      const progress = Math.min(elapsed / duration, 1);
+      const ease = 1 - Math.pow(1 - progress, 3); // cubic ease-out
+      const current = start + (end - start) * ease;
+      elem.textContent = current.toFixed(decimals);
+      if (progress < 1) {
+        requestAnimationFrame(step);
+      } else {
+        elem.textContent = end.toFixed(decimals);
+      }
+    }
+    requestAnimationFrame(step);
+  }
+
+  // Smart Sync Math: target = score + runs_required
+  function syncMath(changedField) {
+    let t = parseInt(targetInput.value) || 0;
+    let s = parseInt(scoreInput.value) || 0;
+    let r = parseInt(reqInput.value) || 0;
+
+    if (changedField === 'score') {
+      r = Math.max(0, t - s);
+      reqInput.value = r;
+    } else if (changedField === 'target') {
+      r = Math.max(0, t - s);
+      reqInput.value = r;
+    } else if (changedField === 'runs_required') {
+      t = s + r;
+      targetInput.value = t;
+    }
+
+    updateEquationUI();
+  }
+
+  function updateEquationUI() {
+    const s = parseInt(scoreInput.value) || 0;
+    const t = parseInt(targetInput.value) || 0;
+    const r = parseInt(reqInput.value) || 0;
+    const b = parseInt(ballsInput.value) || 48;
+    const w = parseInt(wicketsInput.value) || 0;
+
+    eqRuns.textContent = r;
+    eqBalls.textContent = b;
+
+    const oversBowled = (120 - b) / 6.0;
+    const oversLeft = b / 6.0;
+
+    const crr = oversBowled > 0 ? (s / oversBowled) : 0.0;
+    const rrr = oversLeft > 0 ? (r / oversLeft) : 0.0;
+
+    eqCrr.textContent = crr.toFixed(2);
+    eqRrr.textContent = rrr.toFixed(2);
+
+    ballsDisplay.textContent = b;
+    oversDisplay.textContent = `(${oversLeft.toFixed(1)} ov)`;
+
+    wicketsText.textContent = w;
+    wicketsHandLabel.textContent = `${10 - w} in hand`;
+  }
+
+  // Stepper controls
+  window.adjustStep = function(fieldId, delta) {
+    const input = document.getElementById(fieldId);
+    let val = parseInt(input.value) || 0;
+    val = Math.max(parseInt(input.min) || 0, Math.min(parseInt(input.max) || 1000, val + delta));
+    input.value = val;
+    syncMath(fieldId);
+    scheduleLivePredict();
+  };
+
+  // Wickets pill selection
+  window.selectWickets = function(w) {
+    wicketsInput.value = w;
+    document.querySelectorAll('.wicket-pill').forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === w);
+    });
+    updateEquationUI();
+    scheduleLivePredict();
+  };
+
+  // Balls slider event
+  ballsInput.addEventListener('input', function() {
+    updateEquationUI();
+    scheduleLivePredict();
+  });
+
+  // Score/Target direct inputs
+  scoreInput.addEventListener('input', () => { syncMath('score'); scheduleLivePredict(); });
+  targetInput.addEventListener('input', () => { syncMath('target'); scheduleLivePredict(); });
+  reqInput.addEventListener('input', () => { syncMath('runs_required'); scheduleLivePredict(); });
+
+  // Quick Preset Scenarios
+  window.applyPreset = function(score, wickets, balls, required, target) {
+    scoreInput.value = score;
+    targetInput.value = target;
+    reqInput.value = required;
+    wicketsInput.value = wickets;
+    ballsInput.value = balls;
+
+    document.querySelectorAll('.wicket-pill').forEach((btn, idx) => {
+      btn.classList.toggle('active', idx === wickets);
+    });
+
+    updateEquationUI();
+    executePrediction();
+  };
+
+  window.resetDefaults = function() {
+    window.applyPreset(120, 3, 48, 65, 185);
+  };
+
+  // Debounce for live instant updates
+  function scheduleLivePredict() {
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(executePrediction, 300);
+  }
+
+  // Execute Prediction via AJAX API
+  window.executePrediction = async function() {
+    if (isPredicting) return;
+    isPredicting = true;
+    const recalcBtn = document.getElementById('recalc-btn-text');
+    if (recalcBtn) recalcBtn.textContent = 'Calculating...';
+
+    const payload = {
+      score: parseInt(scoreInput.value) || 0,
+      wickets: parseInt(wicketsInput.value) || 0,
+      balls_remaining: parseInt(ballsInput.value) || 48,
+      runs_required: parseInt(reqInput.value) || 0,
+      target: parseInt(targetInput.value) || 0
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/api/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+
+      if (data.success) {
+        // Animate Win Probability
+        const currentProb = parseFloat(gaugeNumber.textContent) || 0;
+        const newProb = data.probability;
+        animateValue(gaugeNumber, currentProb, newProb, 600, 1);
+        updateGaugeVisual(newProb);
+
+        // Head-to-Head Battle Bar
+        barBatPct.textContent = `${newProb.toFixed(1)}%`;
+        barBowlPct.textContent = `${(100 - newProb).toFixed(1)}%`;
+        battleBarFill.style.width = `${newProb}%`;
+
+        // Telemetry
+        statCrr.textContent = data.current_rr.toFixed(2);
+        statCrrSub.textContent = `Scored ${payload.score} / ${((120 - payload.balls_remaining) / 6.0).toFixed(1)} ov`;
+
+        statRrr.textContent = data.required_rr.toFixed(2);
+        statRrrSub.textContent = `Need ${payload.runs_required} / ${(payload.balls_remaining / 6.0).toFixed(1)} ov`;
+
+        const diff = data.current_rr - data.required_rr;
+        statDelta.textContent = (diff >= 0 ? '+' : '') + diff.toFixed(2);
+        statDelta.style.color = diff >= 0 ? 'var(--emerald)' : 'var(--rose)';
+        statDeltaSub.textContent = diff >= 0 ? 'CRR exceeds required' : 'Below required pace';
+
+        statBallsOvers.textContent = `${payload.balls_remaining}b (${(payload.balls_remaining / 6.0).toFixed(1)} ov)`;
+        statWicketsHand.textContent = `${10 - payload.wickets} wickets in hand`;
+
+        // Calculate Pro Cricket Metrics: Dot Ball Shock & Boundary Demand
+        if (statDotPressure) {
+          const dotBallsLeft = Math.max(1, payload.balls_remaining - 6);
+          const simulatedRrr = (payload.runs_required / dotBallsLeft) * 6;
+          const rrrDelta = Math.max(0, simulatedRrr - data.required_rr);
+          const dropEst = Math.min(newProb, Math.max(3.5, rrrDelta * 3.8 + 2.0));
+          statDotPressure.textContent = `-${dropEst.toFixed(1)}%`;
+          if (statDotSub) statDotSub.textContent = `Prob drops to ${(newProb - dropEst).toFixed(1)}% if 6 dots`;
+        }
+
+        if (statBoundaryRate) {
+          const boundariesNeeded = Math.max(1, Math.ceil(payload.runs_required * 0.45 / 5.0));
+          const ballsPerBoundary = (payload.balls_remaining / boundariesNeeded).toFixed(1);
+          statBoundaryRate.textContent = `1 per ${ballsPerBoundary}b`;
+          if (statBoundarySub) statBoundarySub.textContent = `~${boundariesNeeded} boundaries needed`;
+        }
+
+        // Update Broadcast Telemetry Marquee Bar in Real-Time
+        if (liveTickerText) {
+          const statusDesc = newProb >= 65 ? 'BATTING TEAM FAVORED' : (newProb <= 35 ? 'BOWLING TEAM IN COMMAND' : 'CRUNCH BATTLE ZONE');
+          liveTickerText.textContent = `MATCH SITUATION: TARGET ${payload.target} • NEED ${payload.runs_required} OFF ${payload.balls_remaining} BALLS • CRR: ${data.current_rr.toFixed(2)} RPO • RRR: ${data.required_rr.toFixed(2)} RPO • WIN PROBABILITY: ${newProb.toFixed(1)}% (${statusDesc}) • ${10 - payload.wickets} WICKETS IN HAND • PRESSURE DELTA: ${(diff >= 0 ? '+' : '') + diff.toFixed(2)} • 807 IPL PLAYERS LOADED • 17 SEASONS (2008-2024) ARCHIVE READY • `;
+        }
+
+        // Update What-If SVG Chart
+        if (data.graph) {
+          updateSvgGraph(data.graph);
+        }
+
+        // Trigger AI Commentary Update Asynchronously
+        fetchAIExplanation(payload, newProb);
+      }
+    } catch (err) {
+      console.error("Prediction error:", err);
+    } finally {
+      isPredicting = false;
+      if (recalcBtn) recalcBtn.textContent = 'Recalculate Probability';
+    }
+  };
+
+  // Render SVG Chart Dynamically
+  function updateSvgGraph(graph) {
+    const areaPoly = document.getElementById('svg-area-poly');
+    const trendLine = document.getElementById('svg-trend-line');
+    const circlesGroup = document.getElementById('svg-circles-group');
+    const currentMarker = document.getElementById('svg-current-marker');
+    const startBalls = document.getElementById('chart-start-balls');
+    const endBalls = document.getElementById('chart-end-balls');
+
+    if (trendLine && graph.points) {
+      trendLine.setAttribute('points', graph.points);
+      areaPoly.setAttribute('points', `58,215 ${graph.points} 705,215`);
+    }
+
+    if (circlesGroup && graph.circles) {
+      circlesGroup.innerHTML = graph.circles;
+      attachCircleTooltips();
+    }
+
+    if (currentMarker && graph.current_x !== null && graph.current_y !== null) {
+      currentMarker.innerHTML = `
+        <line x1="${graph.current_x}" y1="25" x2="${graph.current_x}" y2="215" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3"/>
+        <circle cx="${graph.current_x}" cy="${graph.current_y}" r="7" fill="#f59e0b" stroke="#ffffff" stroke-width="2"/>
+        <text x="${graph.current_x}" y="${Math.max(graph.current_y - 12, 18)}" text-anchor="middle" fill="#f59e0b" font-size="12" font-weight="700" font-family="JetBrains Mono">${graph.current_probability.toFixed(1)}%</text>
+      `;
+    }
+
+    if (startBalls) startBalls.textContent = `${graph.first_balls} balls`;
+    if (endBalls) endBalls.textContent = `${graph.last_balls} balls`;
+  }
+
+  // Interactive Graph Hover Tooltips
+  function attachCircleTooltips() {
+    const tooltip = document.getElementById('chart-tooltip');
+    const circles = document.querySelectorAll('#svg-circles-group circle');
+    circles.forEach(circle => {
+      circle.style.cursor = 'pointer';
+      circle.addEventListener('mouseenter', (e) => {
+        circle.setAttribute('r', '7');
+        circle.setAttribute('stroke', '#ffffff');
+        circle.setAttribute('stroke-width', '2');
+        const cx = parseFloat(circle.getAttribute('cx'));
+        const cy = parseFloat(circle.getAttribute('cy'));
+        const prob = circle.getAttribute('data-prob') || '';
+        const balls = circle.getAttribute('data-balls') || '';
+        if (tooltip && prob && balls) {
+          tooltip.textContent = `${balls} balls: ${prob}%`;
+          tooltip.style.left = `${cx + 10}px`;
+          tooltip.style.top = `${cy - 20}px`;
+          tooltip.style.display = 'block';
+        }
+      });
+      circle.addEventListener('mouseleave', () => {
+        circle.setAttribute('r', '4');
+        circle.removeAttribute('stroke');
+        if (tooltip) tooltip.style.display = 'none';
+      });
+    });
+  }
+
+  // Asynchronous AI Tactical Overview
+  window.fetchAIExplanation = async function(matchState, probability) {
+    if (!matchState) {
+      matchState = {
+        score: parseInt(scoreInput.value) || 0,
+        wickets: parseInt(wicketsInput.value) || 0,
+        balls_remaining: parseInt(ballsInput.value) || 48,
+        runs_required: parseInt(reqInput.value) || 0,
+        target: parseInt(targetInput.value) || 0
+      };
+      probability = parseFloat(gaugeNumber.textContent) || 81.0;
+    }
+
+    aiCommentary.innerHTML = `<span class="typing-dots"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></span> Analyzing tactical match situation...`;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/explain`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ match_state: matchState, probability: probability })
+      });
+      const data = await res.json();
+      aiCommentary.textContent = data.explanation || "Tactical explanation updated.";
+    } catch (err) {
+      aiCommentary.textContent = `Batting team requires ${matchState.runs_required} from ${matchState.balls_remaining} balls with ${10 - matchState.wickets} wickets remaining. Maintain steady strike rotation.`;
+    }
+  };
+
+  // ==========================================
+  // CHATBOT INTERACTION ENGINE
+  // ==========================================
+  function escapeHtml(str) {
+    if (!str) return '';
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function formatMarkdown(text) {
+    if (!text) return '';
+    const lines = text.split('\n');
+    const out = [];
+
+    for (let rawLine of lines) {
+      const line = rawLine.trim();
+      if (!line) {
+        out.push('<div style="height: 6px;"></div>');
+        continue;
+      }
+
+      // Check for card headers: e.g. starts with emoji 🏏, 🏆, 🎳, 👑, 🚀, 📊, ⚡ or markdown headers ### or **Player
+      const isHeader = /^(\*{2})?[🏏🏆🎳👑🚀📊⚡🔥🎯]/.test(line) || line.startsWith('### ') || line.startsWith('**Player —');
+
+      let formatted = escapeHtml(line);
+      // bold: **bold**
+      formatted = formatted.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+      // italic: *italic*
+      formatted = formatted.replace(/\*(.+?)\*/g, '<em>$1</em>');
+      // inline code: `code`
+      formatted = formatted.replace(/`([^`]+)`/g, '<code style="font-family:\'JetBrains Mono\',monospace; background:rgba(255,255,255,0.08); padding:1px 4px; border-radius:3px;">$1</code>');
+
+      if (isHeader) {
+        formatted = formatted.replace(/^###\s*/, '');
+        out.push(`<div class="chat-stat-header">${formatted}</div>`);
+      } else if (line.startsWith('•') || line.startsWith('-') || line.startsWith('* ')) {
+        const bulletText = formatted.replace(/^[•\-\*]\s*/, '');
+        out.push(`<div class="chat-bullet-row"><span class="bullet-icon">▸</span><span>${bulletText}</span></div>`);
+      } else {
+        out.push(`<div style="margin: 2px 0; line-height: 1.5;">${formatted}</div>`);
+      }
+    }
+    return out.join('');
+  }
+
+  function fallbackCopy(text, copyBtn) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      copyBtn.innerHTML = '<span style="color:#10b981;">✓ Copied</span>';
+      setTimeout(() => {
+        copyBtn.innerHTML = `
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>Copy</span>
+        `;
+      }, 1800);
+    } catch(e) {}
+    document.body.removeChild(ta);
+  }
+
+  function appendMessage(role, text) {
+    const bubble = document.createElement('div');
+    bubble.className = `chat-bubble ${role}`;
+    const author = document.createElement('span');
+    author.className = 'bubble-author';
+    author.textContent = role === 'user' ? 'You' : 'Cricket AI Analyst';
+
+    const content = document.createElement('div');
+    content.className = 'bubble-content';
+
+    if (role === 'user') {
+      content.textContent = text;
+    } else {
+      content.innerHTML = formatMarkdown(text);
+    }
+
+    bubble.appendChild(author);
+    bubble.appendChild(content);
+
+    if (role === 'assistant') {
+      const actions = document.createElement('div');
+      actions.className = 'bubble-actions-row';
+      const copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'bubble-copy-btn';
+      copyBtn.innerHTML = `
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+        <span>Copy</span>
+      `;
+      copyBtn.onclick = function() {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => {
+            copyBtn.innerHTML = `
+              <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+              <span style="color:#10b981;">Copied!</span>
+            `;
+            setTimeout(() => {
+              copyBtn.innerHTML = `
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                <span>Copy</span>
+              `;
+            }, 1800);
+          }).catch(() => fallbackCopy(text, copyBtn));
+        } else {
+          fallbackCopy(text, copyBtn);
+        }
+      };
+      actions.appendChild(copyBtn);
+      bubble.appendChild(actions);
+    }
+
+    chatMessages.appendChild(bubble);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  function appendTypingIndicator() {
+    const bubble = document.createElement('div');
+    bubble.id = 'typing-indicator-bubble';
+    bubble.className = 'chat-bubble assistant';
+    bubble.innerHTML = `
+      <span class="bubble-author">Cricket AI Analyst</span>
+      <div class="bubble-content" style="background: rgba(255,255,255,0.03);">
+        <span class="typing-dots"><span class="typing-dot"></span><span class="typing-dot"></span><span class="typing-dot"></span></span>
+      </div>
+    `;
+    chatMessages.appendChild(bubble);
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
+
+  function removeTypingIndicator() {
+    const ind = document.getElementById('typing-indicator-bubble');
+    if (ind) ind.remove();
+  }
+
+  window.clearChatHistory = function() {
+    chatHistory.length = 0;
+    chatMessages.innerHTML = `
+      <div class="chat-bubble assistant">
+        <span class="bubble-author">Cricket AI Analyst</span>
+        <div class="bubble-content">
+          Hello! I am your AI cricket analyst. Ask me anything like Google: <em>"score of Virat in 2016"</em>, <em>"Rohit 2023 score"</em>, <em>"who won IPL 2022"</em>, or tactical questions on this live chase!
+        </div>
+      </div>
+    `;
+    fetch(`${API_BASE}/chat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'reset session', history: [] })
+    }).catch(() => {});
+  };
+
+  window.sendQuickPrompt = function(promptText) {
+    chatInput.value = promptText;
+    handleChatSubmit(new Event('submit'));
+  };
+
+  window.handleChatSubmit = async function(e) {
+    if (e) e.preventDefault();
+    const query = chatInput.value.trim();
+    if (!query) return;
+
+    if (autocompletePopover) autocompletePopover.style.display = 'none';
+
+    appendMessage('user', query);
+    chatInput.value = '';
+    chatInput.disabled = true;
+    chatBtn.disabled = true;
+    appendTypingIndicator();
+
+    const matchState = {
+      score: parseInt(scoreInput.value) || 0,
+      wickets: parseInt(wicketsInput.value) || 0,
+      balls_remaining: parseInt(ballsInput.value) || 48,
+      runs_required: parseInt(reqInput.value) || 0,
+      target: parseInt(targetInput.value) || 0
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: query,
+          history: chatHistory.slice(-8),
+          match_state: matchState
+        })
+      });
+      const data = await res.json();
+      removeTypingIndicator();
+
+      const reply = data.reply || data.error || "No response received.";
+      appendMessage('assistant', reply);
+
+      chatHistory.push({ role: 'user', content: query });
+      chatHistory.push({ role: 'assistant', content: reply });
+      if (chatHistory.length > 12) chatHistory.splice(0, 2);
+    } catch (err) {
+      removeTypingIndicator();
+      appendMessage('assistant', 'Sorry, could not connect to the local AI. Please check that Ollama is running.');
+    } finally {
+      chatInput.disabled = false;
+      chatBtn.disabled = false;
+      chatInput.focus();
+    }
+  };
+
+  // Autocomplete Player Search Setup
+  let autocompleteDebounce = null;
+  let activeAutocompleteIdx = -1;
+
+  function closeAutocomplete() {
+    if (autocompletePopover) {
+      autocompletePopover.style.display = 'none';
+      autocompletePopover.innerHTML = '';
+      activeAutocompleteIdx = -1;
+    }
+  }
+
+  if (chatInput && autocompletePopover) {
+    chatInput.addEventListener('input', function() {
+      const val = chatInput.value.trim();
+      clearTimeout(autocompleteDebounce);
+
+      if (val.length < 2) {
+        closeAutocomplete();
+        return;
+      }
+
+      autocompleteDebounce = setTimeout(async () => {
+        const words = val.split(/\s+/);
+        const searchSeed = words.length <= 3 ? val : words.slice(-2).join(' ');
+
+        try {
+          const res = await fetch(`${API_BASE}/api/players/search?q=${encodeURIComponent(searchSeed)}`);
+          if (!res.ok) { closeAutocomplete(); return; }
+          const players = await res.json();
+          if (!players || !players.length) {
+            closeAutocomplete();
+            return;
+          }
+
+          autocompletePopover.innerHTML = '';
+          activeAutocompleteIdx = -1;
+
+          players.forEach((p, idx) => {
+            const item = document.createElement('div');
+            item.className = 'autocomplete-item';
+            item.setAttribute('data-idx', idx);
+            const fullName = p.full_name || p.name;
+            const runs = (p.total_runs || 0).toLocaleString();
+            const wkts = p.total_wickets || 0;
+            const matches = p.matches || 0;
+
+            item.innerHTML = `
+              <span class="autocomplete-name">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+                <strong>${escapeHtml(fullName)}</strong> <span style="color:var(--text-dim); font-size:10px;">(${escapeHtml(p.name)})</span>
+              </span>
+              <span class="autocomplete-badges">
+                <span>🏏 ${runs} runs</span>
+                <span>🎳 ${wkts} wkts</span>
+                <span>${matches} m</span>
+              </span>
+            `;
+
+            item.addEventListener('click', () => {
+              chatInput.value = `score of ${fullName} in 2023`;
+              closeAutocomplete();
+              chatInput.focus();
+            });
+
+            autocompletePopover.appendChild(item);
+          });
+
+          autocompletePopover.style.display = 'block';
+        } catch (e) {
+          closeAutocomplete();
+        }
+      }, 150);
+    });
+
+    chatInput.addEventListener('keydown', function(e) {
+      if (autocompletePopover.style.display !== 'block') return;
+      const items = autocompletePopover.querySelectorAll('.autocomplete-item');
+      if (!items.length) return;
+
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        activeAutocompleteIdx = (activeAutocompleteIdx + 1) % items.length;
+        items.forEach((it, i) => it.classList.toggle('active', i === activeAutocompleteIdx));
+        items[activeAutocompleteIdx].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        activeAutocompleteIdx = (activeAutocompleteIdx - 1 + items.length) % items.length;
+        items.forEach((it, i) => it.classList.toggle('active', i === activeAutocompleteIdx));
+        items[activeAutocompleteIdx].scrollIntoView({ block: 'nearest' });
+      } else if (e.key === 'Enter' && activeAutocompleteIdx >= 0) {
+        e.preventDefault();
+        items[activeAutocompleteIdx].click();
+      } else if (e.key === 'Escape') {
+        closeAutocomplete();
+      }
+    });
+
+    document.addEventListener('click', function(e) {
+      if (!autocompletePopover.contains(e.target) && e.target !== chatInput) {
+        closeAutocomplete();
+      }
+    });
+  }
+
+
+  // ==========================================
+  // PRO CRICKET ANALYTICS HELPERS
+  // ==========================================
+  const statDotPressure = document.getElementById('stat-dot-pressure');
+  const statDotSub = document.getElementById('stat-dot-sub');
+  const statBoundaryRate = document.getElementById('stat-boundary-rate');
+  const statBoundarySub = document.getElementById('stat-boundary-sub');
+  const liveTickerText = document.getElementById('live-ticker-text');
+
+  // Dynamic Prompt Chips Categories
+  const CHIP_CATEGORIES = {
+    popular: [
+      { text: "what is the score of virat kohli in 2016 ipl", label: "🏏 Virat in 2016" },
+      { text: "score of rohit sharma in 2023 ipl", label: "💥 Rohit 2023" },
+      { text: "how many matches did CSK win", label: "🦁 CSK Match Wins" },
+      { text: "how many trophies has Mumbai Indians won", label: "🏆 MI Trophies" },
+      { text: "CSK vs MI head to head", label: "⚔️ CSK vs MI Rivalry" },
+      { text: "who won in 2022", label: "🏆 Who won 2022?" },
+      { text: "orange cap in 2023", label: "👑 Orange Cap 2023" },
+      { text: "What is the optimal strategy for the next 3 overs?", label: "⚡ Next 3 Overs Plan" }
+    ],
+    players: [
+      { text: "what is the score of virat kohli in 2016 ipl", label: "🏏 Virat 973 (2016)" },
+      { text: "score of rohit sharma in 2023 ipl", label: "💥 Rohit 2023 Score" },
+      { text: "how many runs did MS Dhoni score in 2019", label: "🚁 Dhoni 2019 Stats" },
+      { text: "how many wickets did bumrah take in 2020", label: "🎳 Bumrah 2020 Wickets" },
+      { text: "shubman gill stats in 2023", label: "👑 Shubman Gill 2023" },
+      { text: "highest individual score in IPL", label: "🚀 Gayle 175* Record" },
+      { text: "suresh raina career runs", label: "🌟 Raina Career Total" },
+      { text: "andre russell sixes in 2019", label: "💥 Russell 52 Sixes (2019)" }
+    ],
+    teams: [
+      { text: "how many matches did CSK win", label: "🦁 CSK All-Time Wins" },
+      { text: "how many trophies has Mumbai Indians won", label: "🏆 MI 5 Titles" },
+      { text: "highest team score in IPL", label: "🔥 SRH 287/3 Record" },
+      { text: "RCB highest score", label: "💥 RCB 263/5" },
+      { text: "lowest score in IPL", label: "📉 Lowest Total: 49" },
+      { text: "CSK squad in 2023", label: "📋 CSK 2023 Squad" },
+      { text: "how many matches did Mumbai Indians win", label: "📊 MI Win Record" }
+    ],
+    rivalries: [
+      { text: "CSK vs MI head to head", label: "⚔️ CSK vs MI Rivalry" },
+      { text: "RCB vs MI head to head record", label: "⚔️ RCB vs MI H2H" },
+      { text: "CSK vs GT head to head", label: "⚔️ CSK vs GT (Finals)" },
+      { text: "KKR vs SRH head to head", label: "⚔️ KKR vs SRH H2H" },
+      { text: "who won the final in 2019", label: "🔥 MI vs CSK 2019 Final" }
+    ],
+    champions: [
+      { text: "ipl champion in 2024", label: "🏆 2024 Champions: KKR" },
+      { text: "who won in 2022", label: "🏆 2022 Champions: GT" },
+      { text: "who won the final in 2019", label: "🏆 2019 Champions: MI" },
+      { text: "who won IPL 2011", label: "🏆 2011 Champions: CSK" },
+      { text: "which team won the most titles in IPL", label: "👑 Most IPL Trophies" },
+      { text: "list of all IPL champions", label: "📋 All Champions List" }
+    ],
+    tactics: [
+      { text: "What is the optimal strategy for the next 3 overs?", label: "⚡ Next 3 Overs Plan" },
+      { text: "What is the dot ball pressure in this chase?", label: "🛑 Dot Ball Impact" },
+      { text: "How does losing another wicket impact win probability?", label: "⚠️ Wicket Loss Risk" },
+      { text: "What should the batting team do at this required rate?", label: "🎯 RRR Chase Blueprint" }
+    ]
+  };
+
+  window.switchChatCategory = function(catKey) {
+    document.querySelectorAll('.category-tab-btn').forEach(btn => {
+      const onclickVal = btn.getAttribute('onclick') || '';
+      btn.classList.toggle('active', onclickVal.includes(catKey));
+    });
+    const container = document.getElementById('prompt-chips-container');
+    if (!container) return;
+    const chips = CHIP_CATEGORIES[catKey] || CHIP_CATEGORIES.popular;
+    container.innerHTML = chips.map(c => 
+      `<button type="button" class="prompt-chip" onclick="sendQuickPrompt('${c.text.replace(/'/g, "\\'")}')">${c.label}</button>`
+    ).join('');
+  };
+
+  // Export Executive Match Dossier
+  window.exportScoutingReport = function() {
+    const score = parseInt(scoreInput.value) || 0;
+    const target = parseInt(targetInput.value) || 0;
+    const req = parseInt(reqInput.value) || 0;
+    const wickets = parseInt(wicketsInput.value) || 0;
+    const balls = parseInt(ballsInput.value) || 48;
+    const prob = parseFloat(gaugeNumber.textContent) || 81.0;
+    const crr = statCrr ? statCrr.textContent : '10.00';
+    const rrr = statRrr ? statRrr.textContent : '8.13';
+    const delta = statDelta ? statDelta.textContent : '+1.87';
+
+    const dossier = [
+      "🏏 CRICPULSE AI — EXECUTIVE TACTICAL MATCH DOSSIER",
+      "====================================================",
+      `• Match State: ${score}/${wickets} chasing ${target} (${((120 - balls)/6.0).toFixed(1)} ov elapsed)`,
+      `• Chase Equation: Need ${req} runs from ${balls} balls (${(balls/6.0).toFixed(1)} overs remaining)`,
+      `• Win Probability: ${prob.toFixed(1)}% (${prob >= 50 ? 'Batting Team Favored' : 'Bowling Team Dominant'})`,
+      `• Current Run Rate: ${crr} RPO | Required Run Rate: ${rrr} RPO`,
+      `• Pressure Delta: ${delta} RPO (${parseFloat(delta) >= 0 ? 'Ahead of Required Pace' : 'Behind Required Pace'})`,
+      `• Wickets in Hand: ${10 - wickets}`,
+      `• Dot Ball Shock: ~11-15% drop if next 6 balls are dots`,
+      `• Estimated Boundary Demand: ~${Math.max(1, Math.ceil(req * 0.45 / 5.0))} boundaries required`,
+      "",
+      "Tactical Summary:",
+      aiCommentary ? aiCommentary.textContent.trim() : "Maintain active strike rotation.",
+      "====================================================",
+      `Generated by CricPulse AI Analytics Engine • Timestamp: ${new Date().toISOString()}`
+    ].join("\n");
+
+    const btnLabel = document.getElementById('export-btn-label');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(dossier).then(() => {
+        if (btnLabel) {
+          btnLabel.textContent = '✓ Report Copied!';
+          setTimeout(() => { btnLabel.textContent = 'Copy Scouting Report'; }, 2000);
+        }
+      }).catch(() => fallbackDossierCopy(dossier, btnLabel));
+    } else {
+      fallbackDossierCopy(dossier, btnLabel);
+    }
+  };
+
+  function fallbackDossierCopy(text, btnLabel) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      if (btnLabel) {
+        btnLabel.textContent = '✓ Report Copied!';
+        setTimeout(() => { btnLabel.textContent = 'Copy Scouting Report'; }, 2000);
+      }
+    } catch(e) {}
+    document.body.removeChild(ta);
+  }
+
+  // Global Keyboard Shortcuts (Press '/' or 'Ctrl+K' to focus search)
+  document.addEventListener('keydown', function(e) {
+    if ((e.key === '/' && document.activeElement !== chatInput) || (e.ctrlKey && e.key.toLowerCase() === 'k')) {
+      e.preventDefault();
+      if (chatInput) {
+        chatInput.focus();
+        chatInput.select();
+      }
+    }
+  });
+
+  // Dynamic System Health Verification
+  async function checkSystemHealth() {
+    try {
+      const res = await fetch(`${API_BASE}/api/health`);
+      if (res.ok) {
+        const data = await res.json();
+        const badge = document.getElementById('ollama-status-text');
+        if (badge) {
+          if (data.ollama) {
+            badge.textContent = 'Ollama Active';
+            badge.style.color = 'var(--emerald)';
+          } else {
+            badge.textContent = 'Ollama Standby';
+            badge.style.color = 'var(--text-muted)';
+          }
+        }
+      }
+    } catch (e) {
+      // Backend is starting up or in offline mode
+    }
+  }
+
+  // Initial Run on Page Load
+  updateGaugeVisual(parseFloat(gaugeNumber.textContent) || 81.0);
+  updateEquationUI();
+  attachCircleTooltips();
+  checkSystemHealth();
+
+})();
+</script>
+
+</body>
+</html>
