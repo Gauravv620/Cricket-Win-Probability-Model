@@ -1,3 +1,5 @@
+![CI Pipeline](https://github.com/Gauravv620/Cricket-Win-Probability-Model/actions/workflows/ci.yml/badge.svg)
+
 # 🏏 CricPulse AI — Cricket Win Probability & Strategy Cockpit
 
 A modern, high-performance **Cricket Win Probability Engine** combining machine learning (Calibrated Random Forest) with an interactive **Local LLM Cricket Strategy Analyst** (Ollama Llama-3.2:3b).
