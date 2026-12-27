@@ -1,0 +1,19 @@
+[flake8]
+max-line-length = 120
+extend-ignore = E203,W503
+exclude =
+    .git,
+    __pycache__,
+    .venv,
+    .venv_old,
+    env,
+    venv,
+    ENV,
+    *.backup,
+    *_backup.py,
+    data,
+    data_out,
+    models,
+    templates,
+    frontend,
+    scratch_script.js
